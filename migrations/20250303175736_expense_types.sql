@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS expense_purposes (
+    id SERIAL PRIMARY KEY,
+    purpose VARCHAR(256) UNIQUE NOT NULL
+);
