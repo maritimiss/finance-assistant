@@ -1,6 +1,7 @@
 import os
 from datetime import datetime
 import requests
+from apscheduler.schedulers.blocking import BlockingScheduler
 
 CURRENCY_RATES = ["RUB", "BYN", "EUR"]
 API_URL = "https://v6.exchangerate-api.com/v6/"
@@ -38,6 +39,6 @@ def exchange_rate():
 
 
 if __name__ == '__main__':
-    exchange_rate()
-
-print(exchange_rate())
+    scheduler = BlockingScheduler()
+    scheduler.add_job(exchange_rate, 'interval', hours=1)
+    scheduler.start()
