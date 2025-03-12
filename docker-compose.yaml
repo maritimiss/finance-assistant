@@ -1,0 +1,11 @@
+services:
+  bot:
+    build:
+      context: bot
+      dockerfile: Dockerfile
+    env_file: bot/.env
+  api:
+    build:
+      context: currency_rates
+      dockerfile: Dockerfile
+    env_file: currency_rates/.env
