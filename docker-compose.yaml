@@ -1,11 +1,37 @@
 services:
+
   bot:
     build:
       context: bot
       dockerfile: Dockerfile
     env_file: bot/.env
+    depends_on:
+      - postgres_db
+    networks:
+      - common
+
   api:
     build:
       context: currency_rates
       dockerfile: Dockerfile
+    env_file:
+      - .env
+      - currency_rates/.env
+    depends_on:
+      - postgres_db
+    networks:
+      - common
+
+  postgres_db:
+    image: postgres:latest
     env_file: currency_rates/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+    restart: always
+    networks:
+      - common
+
+networks:
+  common:
