@@ -1,8 +1,8 @@
 import telebot
 import logging
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
-
-from bot.config import DB_URL, TOKEN
+from db_config import DB_URL
+from bot.bot_config import TOKEN
 from db import DB
 
 db_client = DB(DB_URL)

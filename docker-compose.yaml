@@ -2,29 +2,36 @@ services:
 
   bot:
     build:
-      context: bot
-      dockerfile: Dockerfile
-    env_file: bot/.env
+      dockerfile: bot/Dockerfile
+    env_file:
+      - bot/.env
+      - .env
     depends_on:
-      - postgres_db
+      postgres_db:
+        condition: service_healthy
     networks:
       - common
 
   api:
     build:
-      context: currency_rates
-      dockerfile: Dockerfile
+      dockerfile: currency_rates/Dockerfile
     env_file:
       - .env
       - currency_rates/.env
     depends_on:
-      - postgres_db
+      postgres_db:
+        condition: service_healthy
     networks:
       - common
 
   postgres_db:
     image: postgres:latest
-    env_file: currency_rates/.env
+    env_file: .env
+    healthcheck:
+      test: "pg_isready -h postgres_db"
+      interval: 5s
+      timeout: 10s
+      retries: 120
     ports:
       - "5432:5432"
     volumes:
