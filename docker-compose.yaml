@@ -12,7 +12,7 @@ services:
     networks:
       - common
 
-  api:
+  currency_fetcher:
     build:
       dockerfile: currency_rates/Dockerfile
     env_file:
@@ -21,6 +21,15 @@ services:
     depends_on:
       postgres_db:
         condition: service_healthy
+    networks:
+      - common
+
+  api:
+    build:
+      context: api
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
     networks:
       - common
 
