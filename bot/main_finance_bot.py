@@ -66,6 +66,21 @@ def add_purpose_to_db(message, new_purpose):
     bot.send_message(message.chat.id, "Добавление успешно.", reply_markup=telebot.types.ReplyKeyboardRemove())
 
 
+@bot.message_handler(commands=['list_purposes'])
+def list_purposes(message):
+    with db_client.connection:
+        with db_client.connection.cursor() as cursor:
+            cursor.execute("SELECT purpose FROM expense_purposes")
+            purposes = cursor.fetchall()
+    if purposes:
+        bot.send_message(message.chat.id, "Печатаю список статей расходов:")
+        purpose_text = "\n".join(
+            f"{idx} - {purpose[0].capitalize()}" for idx, purpose in enumerate(purposes, start=1))
+    else:
+        purpose_text = "Ничего не найдено. Добавьте новую статью расходов с помощью команды /add_purpose."
+    bot.send_message(message.chat.id, purpose_text)
+
+
 if __name__ == '__main__':
     start_bot()
 
