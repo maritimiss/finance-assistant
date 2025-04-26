@@ -13,5 +13,5 @@ class FinanceApiClient:
 
 
 if __name__ == "__main__":
-    client = FinanceApiClient("http://127.0.0.1:5000")
+    client = FinanceApiClient("http://127.0.0.1:5001")
     print(client.ping())
