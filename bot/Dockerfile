@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir -r requiremets.txt
 COPY bot/ ./bot/
 COPY ../db.py .
 COPY ../db_config.py .
+COPY common/ ./common/
 
 ENV PYTHONPATH=.
 CMD ["python", "bot/main_finance_bot.py"]

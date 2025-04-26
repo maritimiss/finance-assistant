@@ -4,6 +4,8 @@ import logging
 import requests
 from psycopg2.extras import execute_values
 from apscheduler.schedulers.blocking import BlockingScheduler
+
+from common.currency_rates import get_currency_data
 from db import DB
 from db_config import DB_URL
 
@@ -21,15 +23,6 @@ pg_db_name = os.environ["POSTGRES_DB"]
 
 DB_URL = f"postgresql://{pg_user}:{pg_password}@{pg_host}:{pg_port}/{pg_db_name}"
 logging.basicConfig(format='%(asctime)s - %(levelname)s - %(message)s', level=logging.DEBUG)
-
-
-def get_currency_data():
-    """Получает id и список кодов валют из БД."""
-    with db_client.connection:
-        with db_client.connection.cursor() as cursor:
-            cursor.execute("SELECT id, code FROM currency")
-            currency_data = cursor.fetchall()
-            return {code: currency_id for currency_id, code in currency_data}
 
 
 def get_exchange_rates():
@@ -56,7 +49,7 @@ def get_exchange_rates():
 
 def update_exchange_rates():
     """Обновляет таблицу exchange_rate актуальными данными по курсам."""
-    currency_data = get_currency_data()
+    currency_data = get_currency_data(db_client)
     exchange_rates = get_exchange_rates()
     actual_dt = datetime.now(timezone.utc)
 

@@ -1,12 +1,15 @@
+from typing import Any
+
 import telebot
 import logging
 
 from telebot import TeleBot
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import requests
 
 from bot.api_clients import FinanceApiClient
 from currency_rates.get_currency_rates import db_client
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, Message
+from common.currency_rates import get_currency_data
 from db_config import DB_URL
 from bot.bot_config import TOKEN, FINANCE_API_URL
 
@@ -21,6 +24,9 @@ db_client = DB(DB_URL)
 api_client = FINANCE_API_URL
 bot = SuperBot(api_client, TOKEN)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+positive_answer_button = "Да ✅"
+negative_answer_button = "Нет ❌"
 
 
 @bot.message_handler(commands=['start'])
@@ -82,8 +88,140 @@ def add_purpose_to_db(message, new_purpose):
     bot.send_message(message.chat.id, "Добавление успешно.", reply_markup=telebot.types.ReplyKeyboardRemove())
 
 
+@bot.message_handler(commands=['new_transactions'])
+def creating_buttons_for_available_currencies(message: Message) -> None:
+    """Создание кнопок доступных валют"""
+    markup = ReplyKeyboardMarkup(one_time_keyboard=True, resize_keyboard=True)
+    try:
+        currencies = get_currency_data(db_client)
+        if not currencies:
+            raise ValueError("Валюта отсутствует в базе данных")
+        for currency in currencies.keys():
+            markup.add(currency)
+        bot.send_message(message.chat.id, "Выберите валюту:", reply_markup=markup)
+        bot.register_next_step_handler(message, get_currency_input, currencies)
+    except Exception as e:
+        logging.error(f"Ошибка при получении валют: {e}")
+        bot.send_message(
+            message.chat.id,
+            "⚠️ Нет доступных валют в базе данных. Сначала добавьте валюту, затем повторите попытку."
+        )
+
+
+def get_currency_input(message: Message, currencies: dict) -> None:
+    """Записываем id_валюты в словарь для вставки в БД и запрашиваем сумму транзакции"""
+    currency = message.text
+    currency_id = currencies[currency]
+    bot.send_message(message.chat.id, "Введите сумму транзакции:", reply_markup=ReplyKeyboardRemove())
+    bot.register_next_step_handler(message, get_amount_input, currency, currency_id)
+
+
+def get_amount_input(message: Message, currency: str, currency_id: int) -> None:
+    """Записываем сумму транзакции в словарь для вставки в БД, выводим из БД категории расходов"""
+    try:
+        amount = float(message.text)
+    except ValueError:
+        bot.send_message(message.chat.id, "Введите корректную сумму:")
+        return bot.register_next_step_handler(message, get_amount_input, currency, currency_id)
+
+    markup = ReplyKeyboardMarkup(one_time_keyboard=True, resize_keyboard=True)
+    try:
+        expense_categories = get_expense_categories()
+        if not expense_categories.keys():
+            raise ValueError("Категория расходов отсутствует в базе данных")
+        for expense in expense_categories:
+            markup.add(expense)
+        bot.send_message(message.chat.id, "Выберите категорию расходов:", reply_markup=markup)
+        bot.register_next_step_handler(message, get_category, currency, currency_id, amount, expense_categories)
+    except Exception as e:
+        logging.error(f"Ошибка при получении категорий расходов: {e}")
+        bot.send_message(
+            message.chat.id,
+            "⚠️ Нет доступных категорий расходов в базе данных. Сначала добавьте валюту, затем повторите попытку."
+        )
+
+
+def get_category(message: Message, currency: str, currency_id: int, amount: float, expense_categories: dict) -> None:
+    """Записываем id_категории в словарь для вставки в БД, выводим кнопки для добавления комментария"""
+    category = message.text
+    category_id = expense_categories[category]
+    markup = ReplyKeyboardMarkup(one_time_keyboard=True, resize_keyboard=True)
+    markup.add(positive_answer_button, negative_answer_button)
+    bot.send_message(message.chat.id, "Хотите добавить комментарий?", reply_markup=markup)
+    bot.register_next_step_handler(message, comment_input, currency, currency_id, amount, category, category_id)
+
+
+def comment_input(message: Message, currency: str, currency_id: int, amount: float, category: str,
+                  category_id: int) -> None:
+    """Если да - просим ввести комментарий, если нет - отдаем пустую строку"""
+    if message.text == positive_answer_button:
+        bot.send_message(message.chat.id, "Введите комментарий:", reply_markup=ReplyKeyboardRemove())
+        bot.register_next_step_handler(message, get_comment, currency, currency_id, amount, category, category_id)
+    else:
+        comment = None
+        confirm_transaction(message, currency, currency_id, amount, category, category_id, comment)
+
+
+def get_comment(message: Message, currency: str, currency_id: int, amount: float, category: str,
+                category_id: int) -> None:
+    """Вводим комментарий, записываем его в словарь для вставки в БД"""
+    comment = message.text
+    confirm_transaction(message, currency, currency_id, amount, category, category_id, comment)
+
+
+def confirm_transaction(message: Message, currency: str, currency_id: int, amount: float, category: str,
+                        category_id: int, comment: str or None) -> None:
+    """Выводим пользователю информационное сообщение с всей его транзакцией,
+    на кнопках запрашиваем подтверждение на запись в БД"""
+    text = (
+        "Подтвердите транзакцию:\n"
+        f"Сумма: {amount} {currency}\n"
+        f"Категория: {category}\n"
+        f"Комментарий: {comment or 'Нет'}"
+    )
+    markup = ReplyKeyboardMarkup(one_time_keyboard=True, resize_keyboard=True)
+    markup.add(positive_answer_button, negative_answer_button)
+    bot.send_message(message.chat.id, text, reply_markup=markup)
+    bot.register_next_step_handler(message, process_confirmation, currency_id, amount, category_id, comment)
+
+
+def process_confirmation(message: Message, currency_id: int, amount: float, category_id: int, comment: str) -> None:
+    """Записываем транзакцию в БД или все стираем"""
+    if message.text == positive_answer_button:
+        with db_client.connection:
+            with db_client.connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO user_transaction (currency_id, amount, notes, expense_purpose_id, user_telegram_id)
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
+                    (
+                        currency_id,
+                        amount,
+                        comment,
+                        category_id,
+                        message.chat.id
+                    )
+                )
+        logging.info(
+            f"Сохраняем транзакцию: user={message.chat.id}, currency_id={currency_id}, amount={amount}, "
+            f"category_id={category_id}, comment={comment}")
+        bot.send_message(message.chat.id, "Транзакция сохранена ✅", reply_markup=ReplyKeyboardRemove())
+    else:
+        bot.send_message(message.chat.id, "Транзакция отменена ❌", reply_markup=ReplyKeyboardRemove())
+
+
+def get_expense_categories() -> dict:
+    """Получает id и список категорий расходов из БД."""
+    with db_client.connection:
+        with db_client.connection.cursor() as cursor:
+            cursor.execute("SELECT id, purpose FROM expense_purposes")
+            expense_data = cursor.fetchall()
+            return {purpose: exp_id for exp_id, purpose in expense_data}
+
+
 @bot.message_handler(commands=['list_purposes'])
-def list_purposes(message):
+def list_purposes(message) -> None:
     with db_client.connection:
         with db_client.connection.cursor() as cursor:
             cursor.execute("SELECT purpose FROM expense_purposes")
