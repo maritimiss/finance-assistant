@@ -4,7 +4,6 @@ import logging
 from telebot import TeleBot
 
 from bot.api_clients import FinanceApiClient
-from currency_rates.get_currency_rates import db_client
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, KeyboardButton, Message
 from common.currency_rates import get_currency_data
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
@@ -23,7 +22,7 @@ class SuperBot(TeleBot):
 
 
 db_client = DB(DB_URL)
-api_client = FINANCE_API_URL
+api_client = FinanceApiClient(FINANCE_API_URL)
 bot = SuperBot(api_client, TOKEN)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
