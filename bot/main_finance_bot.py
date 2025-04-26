@@ -1,18 +1,34 @@
 import telebot
 import logging
+
+from telebot import TeleBot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+import requests
+
+from bot.api_clients import FinanceApiClient
+from currency_rates.get_currency_rates import db_client
 from db_config import DB_URL
-from bot.bot_config import TOKEN
-from db import DB
+from bot.bot_config import TOKEN, FINANCE_API_URL
+
+
+class SuperBot(TeleBot):
+    def __init__(self, api_client: FinanceApiClient, *args, **kwargs):
+        self.api_client = api_client
+        super().__init__(*args, **kwargs)
+
 
 db_client = DB(DB_URL)
-bot = telebot.TeleBot(TOKEN)
+api_client = FINANCE_API_URL
+bot = SuperBot(api_client, TOKEN)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 
 @bot.message_handler(commands=['start'])
 def send_message_start(message):
     bot.reply_to(message, 'Вас приветствует бот для учета финансов!')
+    data = bot.api_client.ping()
+    bot.reply_to(message, f'{data}')
+    logging.info(f"Курсы валют получены из основного источника ({data}).")
 
 
 def start_bot():
