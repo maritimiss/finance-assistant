@@ -10,6 +10,10 @@ from bot.api_clients import FinanceApiClient
 from currency_rates.get_currency_rates import db_client
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, Message
 from common.currency_rates import get_currency_data
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+import json
+import psycopg2
+from telebot.types import Message, ReplyKeyboardMarkup, KeyboardButton
 from db_config import DB_URL
 from bot.bot_config import TOKEN, FINANCE_API_URL
 
@@ -235,7 +239,49 @@ def list_purposes(message) -> None:
     bot.send_message(message.chat.id, purpose_text)
 
 
-if __name__ == '__main__':
+@bot.message_handler(commands=["add_new_currency"])
+def add_currency_command(message: Message):
+    bot.send_message(message.chat.id, "Введите новую валюту, например: EUR")
+    bot.register_next_step_handler(message, processing_currency)
+
+
+def processing_currency(message: Message):
+    try:
+        save_new_currency_to_db(message.text)
+    except ValueError as e:
+        markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
+        markup.add(KeyboardButton("✅"), (KeyboardButton("❌")))
+
+        bot.send_message(message.chat.id, str(e), reply_markup=markup)
+        bot.register_next_step_handler(message, retry_currency_input)
+    except psycopg2.errors.UniqueViolation:
+        bot.send_message(message.chat.id, f"Валюта {message.text} уже существует!")
+    else:
+        bot.send_message(message.chat.id, f"Валюта {message.text} добавлена!")
+
+
+def retry_currency_input(message: Message):
+    if message.text == "✅":
+        bot.send_message(message.chat.id, "Введите валюту снова:")
+        bot.register_next_step_handler(message, processing_currency)
+    else:
+        bot.send_message(message.chat.id, "Операция отменена.",
+                         reply_markup=telebot.types.ReplyKeyboardRemove())
+
+
+def save_new_currency_to_db(code):
+    with open("../currency_rates/currency.json") as f:
+        currency_rates = json.load(f)
+        if code not in currency_rates:
+            raise ValueError(f"Валюты {code} не существует! Попробовать снова?")
+        with psycopg2.connect(DB_URL) as conn:
+            with conn.cursor() as cursor:
+                cursor.execute("insert into currency (name,code,symbol) values (%s,%s,%s);",
+                               (currency_rates[code]["name"], code, currency_rates[code]["symbol"]))
+
+
+if __name__ == "__main__":
+    bot.polling(none_stop=True, skip_pending=True)
     start_bot()
 
     db_client.connection.close()
