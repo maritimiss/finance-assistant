@@ -1,0 +1,1 @@
+ALTER TABLE user_transaction ADD COLUMN user_telegram_id INTEGER;
