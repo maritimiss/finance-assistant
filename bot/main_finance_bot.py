@@ -1,14 +1,11 @@
-from typing import Any
-
 import telebot
 import logging
 
 from telebot import TeleBot
-import requests
 
 from bot.api_clients import FinanceApiClient
 from currency_rates.get_currency_rates import db_client
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, Message
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, KeyboardButton, Message
 from common.currency_rates import get_currency_data
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import json
@@ -16,6 +13,7 @@ import psycopg2
 from telebot.types import Message, ReplyKeyboardMarkup, KeyboardButton
 from db_config import DB_URL
 from bot.bot_config import TOKEN, FINANCE_API_URL
+from db import DB
 
 
 class SuperBot(TeleBot):
