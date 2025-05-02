@@ -1,8 +1,6 @@
 import telebot
 import logging
-
 from telebot import TeleBot
-
 from bot.api_clients import FinanceApiClient
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, KeyboardButton, Message
 from common.currency_rates import get_currency_data
@@ -13,6 +11,8 @@ from telebot.types import Message, ReplyKeyboardMarkup, KeyboardButton
 from db_config import DB_URL
 from bot.bot_config import TOKEN, FINANCE_API_URL
 from db import DB
+import requests
+
 
 
 class SuperBot(TeleBot):
@@ -56,23 +56,31 @@ def ask_purpose(message):
 
 def process_purpose_creation(message):
     new_purpose = message.text.strip().lower()
-    with db_client.connection:
-        with db_client.connection.cursor() as cursor:
-            cursor.execute("SELECT * FROM expense_purposes WHERE purpose = %s", (new_purpose,))
-            if cursor.fetchone():
-                bot.send_message(message.chat.id, "Такая категория уже существует.")
-            else:
-                markup = InlineKeyboardMarkup()
-                markup.add(InlineKeyboardButton("✅", callback_data=f"confirm_{new_purpose}"),
-                           InlineKeyboardButton("❌", callback_data="cancel"))
-                bot.send_message(message.chat.id, f"Будет добавлена категория {new_purpose}. Подтвердить?",
-                                 reply_markup=markup)
+    logging.info(f"Отправка запроса для новой категории: {new_purpose}")
+    markup = InlineKeyboardMarkup()
+    markup.add(
+        InlineKeyboardButton(positive_answer_button, callback_data=f"confirm_{new_purpose}"),
+        InlineKeyboardButton(negative_answer_button, callback_data="cancel")
+    )
+    bot.send_message(message.chat.id, f"Будет добавлена категория {new_purpose}. Подтвердить?", reply_markup=markup)
 
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("confirm_"))
 def confirm_add_purpose(call):
     new_purpose = call.data.replace("confirm_", "")
-    add_purpose_to_db(call.message, new_purpose)
+    logging.info(f"Подтверждено добавление категории: {new_purpose}")
+    try:
+        response = bot.api_client.add_purpose(new_purpose)
+        logging.info(f"Ответ от сервера: {response.status_code}, {response.json()}")
+        if response.status_code == 200:
+            bot.send_message(call.message.chat.id, f"Категория '{new_purpose}' добавлена успешно.", reply_markup=telebot.types.ReplyKeyboardRemove())
+        else:
+            bot.send_message(call.message.chat.id, "Не удалось добавить категорию.")
+            logging.error(f"Ошибка при добавлении категории: {response.json()}")
+    except requests.exceptions.RequestException as e:
+        bot.send_message(call.message.chat.id, "Ошибка связи с сервером. Попробуйте позже.")
+        logging.error(f"Ошибка запроса к API: {e}")
+
     bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=None)
 
 
