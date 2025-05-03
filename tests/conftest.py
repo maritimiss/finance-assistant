@@ -20,7 +20,6 @@ def clean_tables():
 
 @pytest.fixture(autouse=True)
 def measure_test_time():
-    write_all_migrations(TEST_DB_URL)
     count = 1
     start = time.time()
     yield
@@ -30,8 +29,9 @@ def measure_test_time():
 
 
 @pytest.fixture(scope="session", autouse=True)
-def measure_session_time():
+def run_migrations():
     start = time.time()
+    write_all_migrations(TEST_DB_URL)
     yield
     duration = time.time() - start
     print(f"\n Вся тестовая сессия заняла {duration:.2f} сек")
