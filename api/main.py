@@ -24,7 +24,7 @@ def ping():
 @app.route("/get_purposes")
 def list_purposes_json():
     data = get_purposes()
-    return jsonify({"data:": data}), 200
+    return jsonify({"data": data}), 200
 
 
 if __name__ == "__main__":
