@@ -1,4 +1,5 @@
 import requests
+from requests import HTTPError
 
 
 class FinanceApiClient:
@@ -11,13 +12,16 @@ class FinanceApiClient:
         data = response.json()
         return data
 
+    def list_purposes(self):
+        response = requests.get(self.url + "/list_purposes")
+        if response.status_code == 200:
+            data = response.json()
+            return data
+        else:
+            raise HTTPError("Ошибка получения списка статей расходов. Попробуйте еще раз.", response=response)
+
     def add_purpose(self, purpose: str):
         response = requests.post(self.url + "/add_purpose", json={"purpose_name": purpose})
         response.raise_for_status()
         data = response.json()
         return data
-
-
-if __name__ == "__main__":
-    client = FinanceApiClient("http://127.0.0.1:5001")
-    print(client.ping())
