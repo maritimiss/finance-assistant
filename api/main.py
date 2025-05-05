@@ -1,11 +1,6 @@
 from flask import request, Flask, jsonify
-from db_config import DB_URL
 from db import DB
-
-db_client = DB(DB_URL)
-
-from db import DB
-from db_config import DB_URL
+from config import DB_URL
 
 app = Flask("finance_assistant_api")
 

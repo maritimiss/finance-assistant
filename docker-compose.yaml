@@ -28,6 +28,9 @@ services:
     build:
       context: api
       dockerfile: Dockerfile
+    env_file:
+      - api/.env
+      - .env
     ports:
       - "5001:5001"
     networks:
@@ -67,4 +70,3 @@ services:
 
 networks:
   common:
-
