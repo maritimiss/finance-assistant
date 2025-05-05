@@ -1,9 +1,10 @@
+import logging
 import os
 from datetime import datetime, timezone
-import logging
+
 import requests
-from psycopg2.extras import execute_values
 from apscheduler.schedulers.blocking import BlockingScheduler
+from psycopg2.extras import execute_values
 
 from common.currency_rates import get_currency_data
 from db import DB
@@ -15,13 +16,6 @@ API_TOKEN = os.environ['API_TOKEN']
 FALLBACK_API_TOKEN = os.environ['FALLBACK_API_TOKEN']
 db_client = DB(DB_URL)
 
-pg_user = os.environ["POSTGRES_USER"]
-pg_password = os.environ["POSTGRES_PASSWORD"]
-pg_host = os.environ["POSTGRES_HOST"]
-pg_port = os.environ["POSTGRES_PORT"]
-pg_db_name = os.environ["POSTGRES_DB"]
-
-DB_URL = f"postgresql://{pg_user}:{pg_password}@{pg_host}:{pg_port}/{pg_db_name}"
 logging.basicConfig(format='%(asctime)s - %(levelname)s - %(message)s', level=logging.DEBUG)
 
 
