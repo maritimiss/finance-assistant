@@ -26,6 +26,4 @@ jobs:
 
       - name: Main pull
         run: |
-          git fetch origin
-          git checkout main
-          git pull origin main
+          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'git fetch origin && git checkout main && git pull origin main'
