@@ -20,3 +20,12 @@ jobs:
 
       - name: Print remotely on server
         run: ssh -i ~/.ssh/id_rsa root@77.73.238.141 "echo 'Hello world!'"
+
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Main pull
+        run: |
+          git fetch origin
+          git checkout main
+          git pull origin main
