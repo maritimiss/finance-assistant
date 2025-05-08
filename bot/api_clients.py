@@ -20,6 +20,12 @@ class FinanceApiClient:
         else:
             raise HTTPError("Ошибка получения списка статей расходов. Попробуйте еще раз.", response=response)
 
+    def get_rates(self):
+        response = requests.get(self.url + "/get_rates")
+        response.raise_for_status()
+        data = response.json()
+        return data
+
     def add_purpose(self, purpose: str):
         response = requests.post(self.url + "/add_purpose", json={"purpose_name": purpose})
         response.raise_for_status()

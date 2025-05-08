@@ -1,7 +1,10 @@
 import telebot
 import logging
+
 from telebot import TeleBot
+
 from bot.api_clients import FinanceApiClient
+from currency_rates.get_currency_rates import db_client
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, \
     KeyboardButton, Message
 from common.currency_rates import get_currency_data
@@ -36,6 +39,14 @@ def send_message_start(message):
     data = bot.api_client.ping()
     bot.reply_to(message, f'{data}')
     logging.info(f"Курсы валют получены из основного источника ({data}).")
+
+
+@bot.message_handler(commands=["get_rates"])
+def send_message_start(message):
+    logging.info('Команда /get_rates получена')
+    data = bot.api_client.get_rates()
+    bot.reply_to(message, f'{data}')
+    logging.info(f"Курсы актуальных валют получены из основного источника (%s)", data)
 
 
 def start_bot():
