@@ -5,8 +5,7 @@ from telebot import TeleBot
 
 from bot.api_clients import FinanceApiClient
 from currency_rates.get_currency_rates import db_client
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, \
-    KeyboardButton, Message
+from telebot.types import ReplyKeyboardRemove
 from common.currency_rates import get_currency_data
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import json
@@ -14,7 +13,6 @@ import psycopg2
 from telebot.types import Message, ReplyKeyboardMarkup, KeyboardButton
 from db_config import DB_URL
 from bot.bot_config import TOKEN, FINANCE_API_URL
-from db import DB
 import requests
 
 
@@ -24,13 +22,12 @@ class SuperBot(TeleBot):
         super().__init__(*args, **kwargs)
 
 
-db_client = DB(DB_URL)
 api_client = FinanceApiClient(FINANCE_API_URL)
 bot = SuperBot(api_client, TOKEN)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
-positive_answer_button = "Да ✅"
-negative_answer_button = "Нет ❌"
+POSITIVE_ANSWER_BUTTON = "Да ✅"
+NEGATIVE_ANSWER_BUTTON = "Нет ❌"
 
 
 @bot.message_handler(commands=['start'])
@@ -70,8 +67,8 @@ def process_purpose_creation(message):
     logging.info(f"Отправка запроса для новой категории: {new_purpose}")
     markup = InlineKeyboardMarkup()
     markup.add(
-        InlineKeyboardButton(positive_answer_button, callback_data=f"confirm_{new_purpose}"),
-        InlineKeyboardButton(negative_answer_button, callback_data="cancel")
+        InlineKeyboardButton(POSITIVE_ANSWER_BUTTON, callback_data=f"confirm_{new_purpose}"),
+        InlineKeyboardButton(NEGATIVE_ANSWER_BUTTON, callback_data="cancel")
     )
     bot.send_message(message.chat.id, f"Будет добавлена категория {new_purpose}. Подтвердить?", reply_markup=markup)
 
@@ -167,7 +164,7 @@ def get_category(message: Message, currency: str, currency_id: int, amount: floa
     category = message.text
     category_id = expense_categories[category]
     markup = ReplyKeyboardMarkup(one_time_keyboard=True, resize_keyboard=True)
-    markup.add(positive_answer_button, negative_answer_button)
+    markup.add(POSITIVE_ANSWER_BUTTON, NEGATIVE_ANSWER_BUTTON)
     bot.send_message(message.chat.id, "Хотите добавить комментарий?", reply_markup=markup)
     bot.register_next_step_handler(message, comment_input, currency, currency_id, amount, category, category_id)
 
@@ -175,7 +172,7 @@ def get_category(message: Message, currency: str, currency_id: int, amount: floa
 def comment_input(message: Message, currency: str, currency_id: int, amount: float, category: str,
                   category_id: int) -> None:
     """Если да - просим ввести комментарий, если нет - отдаем пустую строку"""
-    if message.text == positive_answer_button:
+    if message.text == POSITIVE_ANSWER_BUTTON:
         bot.send_message(message.chat.id, "Введите комментарий:", reply_markup=ReplyKeyboardRemove())
         bot.register_next_step_handler(message, get_comment, currency, currency_id, amount, category, category_id)
     else:
@@ -201,14 +198,14 @@ def confirm_transaction(message: Message, currency: str, currency_id: int, amoun
         f"Комментарий: {comment or 'Нет'}"
     )
     markup = ReplyKeyboardMarkup(one_time_keyboard=True, resize_keyboard=True)
-    markup.add(positive_answer_button, negative_answer_button)
+    markup.add(POSITIVE_ANSWER_BUTTON, NEGATIVE_ANSWER_BUTTON)
     bot.send_message(message.chat.id, text, reply_markup=markup)
     bot.register_next_step_handler(message, process_confirmation, currency_id, amount, category_id, comment)
 
 
 def process_confirmation(message: Message, currency_id: int, amount: float, category_id: int, comment: str) -> None:
     """Записываем транзакцию в БД или все стираем"""
-    if message.text == positive_answer_button:
+    if message.text == POSITIVE_ANSWER_BUTTON:
         with db_client.connection:
             with db_client.connection.cursor() as cursor:
                 cursor.execute(
@@ -297,7 +294,7 @@ def save_new_currency_to_db(code):
             raise ValueError(f"Валюты {code} не существует! Попробовать снова?")
         with psycopg2.connect(DB_URL) as conn:
             with conn.cursor() as cursor:
-                cursor.execute("insert into currency (name,code,symbol) values (%s,%s,%s);",
+                cursor.execute("INSERT INTO currency (name, code, symbol) VALUES (%s,%s,%s);",
                                (currency_rates[code]["name"], code, currency_rates[code]["symbol"]))
 
 
