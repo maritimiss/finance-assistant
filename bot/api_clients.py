@@ -1,6 +1,8 @@
 import requests
 from requests import HTTPError
 
+class PurposeAlreadyExistsError(Exception):
+    pass
 
 class FinanceApiClient:
     def __init__(self, url: str):
@@ -31,3 +33,14 @@ class FinanceApiClient:
         response.raise_for_status()
         data = response.json()
         return data
+
+    def add_new_expense_purpose(self, name: str):
+        response = requests.post(self.url + "/add_purpose", json={"purpose_name": name})
+        if response.status_code == 200:
+            return
+        elif response.status_code == 403:
+            raise PurposeAlreadyExistsError(f'Такая статья расходов {name} уже есть')
+        elif response.status_code == 422:
+            raise ValueError(f'Ошибка нет данных')
+        else:
+            response.raise_for_status()
