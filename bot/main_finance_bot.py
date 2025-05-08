@@ -2,7 +2,8 @@ import telebot
 import logging
 from telebot import TeleBot
 from bot.api_clients import FinanceApiClient
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, KeyboardButton, Message
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, \
+    KeyboardButton, Message
 from common.currency_rates import get_currency_data
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import json
@@ -12,7 +13,6 @@ from db_config import DB_URL
 from bot.bot_config import TOKEN, FINANCE_API_URL
 from db import DB
 import requests
-
 
 
 class SuperBot(TeleBot):
@@ -73,7 +73,8 @@ def confirm_add_purpose(call):
         response = bot.api_client.add_purpose(new_purpose)
         logging.info(f"Ответ от сервера: {response.status_code}, {response.json()}")
         if response.status_code == 200:
-            bot.send_message(call.message.chat.id, f"Категория '{new_purpose}' добавлена успешно.", reply_markup=telebot.types.ReplyKeyboardRemove())
+            bot.send_message(call.message.chat.id, f"Категория '{new_purpose}' добавлена успешно.",
+                             reply_markup=telebot.types.ReplyKeyboardRemove())
         else:
             bot.send_message(call.message.chat.id, "Не удалось добавить категорию.")
             logging.error(f"Ошибка при добавлении категории: {response.json()}")
@@ -231,16 +232,20 @@ def get_expense_categories() -> dict:
 
 @bot.message_handler(commands=['list_purposes'])
 def list_purposes(message) -> None:
-    with db_client.connection:
-        with db_client.connection.cursor() as cursor:
-            cursor.execute("SELECT purpose FROM expense_purposes")
-            purposes = cursor.fetchall()
+    try:
+        response = bot.api_client.list_purposes()
+        purposes = response.get("data", [])
+    except Exception as e:
+        bot.send_message(message.chat.id, f"{str(e)}")
+        logging.error(f"Ошибка запроса к API: {e}")
+        return
     if purposes:
         bot.send_message(message.chat.id, "Печатаю список статей расходов:")
         purpose_text = "\n".join(
-            f"{idx} - {purpose[0].capitalize()}" for idx, purpose in enumerate(purposes, start=1))
+            f"{idx} - {purpose.capitalize()}" for idx, purpose in enumerate(purposes, start=1))
     else:
         purpose_text = "Ничего не найдено. Добавьте новую статью расходов с помощью команды /add_purpose."
+        logging.info(f"Список статей расходов пустой.")
     bot.send_message(message.chat.id, purpose_text)
 
 

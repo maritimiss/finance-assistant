@@ -36,7 +36,7 @@ def add_purpose():
             return jsonify({"ok": True}), 200
 
 
-@app.route("/get_purposes")
+@app.route("/list_purposes")
 def list_purposes_json():
     data = get_purposes()
     return jsonify({"data": data}), 200
