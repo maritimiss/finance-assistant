@@ -22,7 +22,7 @@ def ping():
 
 @app.route("/get_rates")
 def get_rates():
-    with db_client.connection:
+    with db_client.connection as conn:
         with conn.cursor() as cursor:
             cursor.execute("""SELECT code, name, symbol, rate
                             FROM currency""")
