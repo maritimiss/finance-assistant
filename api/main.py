@@ -20,6 +20,16 @@ def ping():
     return jsonify({"OK": True})
 
 
+@app.route("/get_rates")
+def get_rates():
+    with db_client.connection as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("""SELECT code, name, symbol, rate
+                            FROM currency""")
+            res = cursor.fetchall()
+            return jsonify({"rates": res})
+
+
 @app.route("/add_purpose", methods=['POST'])
 def add_purpose():
     data = request.json
@@ -36,7 +46,7 @@ def add_purpose():
             return jsonify({"ok": True}), 200
 
 
-@app.route("/get_purposes")
+@app.route("/list_purposes")
 def list_purposes_json():
     data = get_purposes()
     return jsonify({"data": data}), 200
