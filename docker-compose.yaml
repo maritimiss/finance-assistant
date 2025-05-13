@@ -29,7 +29,6 @@ services:
       context: api
       dockerfile: Dockerfile
     env_file:
-      - api/.env
       - .env
     depends_on:
       postgres_db:
