@@ -1,0 +1,41 @@
+name: PR SSH Test
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  ssh-run:
+    runs-on: ubuntu-latest
+
+    env:
+      SSH_PRIVATE_KEY: ${{secrets.SSH_SERVER_DEPLOY}}
+
+    steps:
+      - name: Save SSH key and add server to known_hosts
+        run: |
+          mkdir -p ~/.ssh/
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          sudo chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H 77.73.238.141 >> ~/.ssh/known_hosts
+
+
+      - name: Main pull
+        run: |
+          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant 
+          && git fetch origin && git checkout main && git pull origin main'
+
+      - name: Rebuild images
+        run: |
+          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make rebuild'
+
+      - name: Stop old services
+        run: |
+          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make stop_all_services'
+
+      - name: Start new services
+        run: |
+          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make up_all_services'
+
+      - name: Clean up containers
+        run: |
+          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make remove_stopped_containers'
