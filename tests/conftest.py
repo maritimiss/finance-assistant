@@ -31,6 +31,15 @@ def expense_purpose_factory():
     return _insert
 
 
+@pytest.fixture()
+def currency_factory():
+    with psycopg2.connect(DB_URL) as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("""INSERT INTO currency(name, code, symbol, rate)
+                              VALUES('ЕВРО', 'EUR', '€', 0.93),('РУБЛЬ', 'RUB', 'P', 1.0),('Белорусский рубль', 'BYN', 'B', 2.0);""")
+        conn.commit()
+
+
 @pytest.fixture(autouse=True)
 def measure_test_time():
     start = time.time()

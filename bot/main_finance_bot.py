@@ -4,14 +4,13 @@ import logging
 from telebot import TeleBot
 
 from bot.api_clients import FinanceApiClient
+
 from telebot.types import ReplyKeyboardRemove
 from common.currency_rates import get_currency_data
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import json
 import psycopg2
 from telebot.types import Message, ReplyKeyboardMarkup, KeyboardButton
-
-from db import DB
 from db_config import DB_URL
 from bot.bot_config import TOKEN, FINANCE_API_URL
 import requests
@@ -27,7 +26,6 @@ db_client = DB(DB_URL)
 api_client = FinanceApiClient(FINANCE_API_URL)
 bot = SuperBot(api_client, TOKEN)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-db_client = DB(DB_URL)
 
 POSITIVE_ANSWER_BUTTON = "Да ✅"
 NEGATIVE_ANSWER_BUTTON = "Нет ❌"
