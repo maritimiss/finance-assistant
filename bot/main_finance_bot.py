@@ -10,6 +10,8 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import json
 import psycopg2
 from telebot.types import Message, ReplyKeyboardMarkup, KeyboardButton
+
+from db import DB
 from db_config import DB_URL
 from bot.bot_config import TOKEN, FINANCE_API_URL
 import requests
@@ -21,7 +23,7 @@ class SuperBot(TeleBot):
         self.api_client = api_client
         super().__init__(*args, **kwargs)
 
-
+db_client = DB(DB_URL)
 api_client = FinanceApiClient(FINANCE_API_URL)
 bot = SuperBot(api_client, TOKEN)
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')

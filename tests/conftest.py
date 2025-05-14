@@ -22,9 +22,13 @@ def clean_tables():
 
 @pytest.fixture()
 def expense_purpose_factory():
-    with psycopg2.connect(DB_URL) as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("INSERT INTO expense_purposes (purpose) VALUES ('Продукты'),('Кафе'); ")
+    def _insert(*purposes):
+        with psycopg2.connect(DB_URL) as conn:
+            with conn.cursor() as cursor:
+                for purpose in purposes:
+                    cursor.execute("INSERT INTO expense_purposes (purpose) VALUES (%s);", (purpose,))
+
+    return _insert
 
 
 @pytest.fixture(autouse=True)
