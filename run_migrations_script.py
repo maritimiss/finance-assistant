@@ -30,7 +30,9 @@ try:
     migration_files = sorted(f for f in os.listdir("migrations") if f.endswith(".sql"))
 
     # Filter out already applied migrations
-    new_migrations = [file for file in migration_files if file not in applied_migrations]
+    new_migrations = [
+        file for file in migration_files if file not in applied_migrations
+    ]
 
     if not new_migrations:
         print("No new migrations to apply.")

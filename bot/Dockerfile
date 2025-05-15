@@ -5,7 +5,13 @@ RUN mkdir bot
 
 COPY bot/requiremets.txt .
 
+
 RUN pip install --no-cache-dir -r requiremets.txt
+RUN pip install ruff
+RUN pip install pre-commit
+
+
+
 
 COPY bot/ ./bot/
 COPY ../db.py .

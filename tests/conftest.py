@@ -26,7 +26,10 @@ def expense_purpose_factory():
         with psycopg2.connect(DB_URL) as conn:
             with conn.cursor() as cursor:
                 for purpose in purposes:
-                    cursor.execute("INSERT INTO expense_purposes (purpose) VALUES (%s);", (purpose,))
+                    cursor.execute(
+                        "INSERT INTO expense_purposes (purpose) VALUES (%s);",
+                        (purpose,),
+                    )
 
     return _insert
 

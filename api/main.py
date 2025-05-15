@@ -30,19 +30,33 @@ def get_rates():
             return jsonify({"rates": res})
 
 
-@app.route("/add_purpose", methods=['POST'])
+@app.route("/add_purpose", methods=["POST"])
 def add_purpose():
     data = request.json
-    purpose_name = data.get('purpose_name')
+    purpose_name = data.get("purpose_name")
     if not isinstance(purpose_name, str) or not purpose_name.strip():
-        return jsonify({"ok": False, "error": f"name {purpose_name} is not valid for a new purpose."}), 422
+        return jsonify(
+            {
+                "ok": False,
+                "error": f"name {purpose_name} is not valid for a new purpose.",
+            }
+        ), 422
     with db_client.connection:
         with db_client.connection.cursor() as cursor:
             purpose_name = purpose_name.strip().lower()
-            cursor.execute("SELECT * FROM expense_purposes WHERE purpose = %s", (purpose_name,))
+            cursor.execute(
+                "SELECT * FROM expense_purposes WHERE purpose = %s", (purpose_name,)
+            )
             if cursor.fetchone():
-                return jsonify({"ok": False, "error": f"purpose with name {purpose_name} already exists."}), 403
-            cursor.execute("INSERT INTO expense_purposes (purpose) VALUES (%s)", (purpose_name,))
+                return jsonify(
+                    {
+                        "ok": False,
+                        "error": f"purpose with name {purpose_name} already exists.",
+                    }
+                ), 403
+            cursor.execute(
+                "INSERT INTO expense_purposes (purpose) VALUES (%s)", (purpose_name,)
+            )
             return jsonify({"ok": True}), 200
 
 
