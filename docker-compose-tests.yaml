@@ -1,0 +1,35 @@
+services:
+  tests:
+    build:
+      dockerfile: tests.Dockerfile
+    environment:
+      - POSTGRES_DB=finance_assistant_db
+      - POSTGRES_USER=db_user
+      - POSTGRES_PASSWORD=db_password
+      - POSTGRES_HOST=postgres_db_test
+      - POSTGRES_PORT=5432
+      - PGUSER=db_user
+    depends_on:
+      postgres_db_test:
+        condition: service_healthy
+    networks:
+      - common
+
+  postgres_db_test:
+    image: postgres:latest
+    env_file: .env
+    healthcheck:
+      test: "pg_isready -h postgres_db_test"
+      interval: 5s
+      timeout: 10s
+      retries: 120
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres_test_data:/var/lib/postgresql/data
+    restart: always
+    networks:
+      - common
+
+networks:
+  common:

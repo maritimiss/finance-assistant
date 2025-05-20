@@ -1,16 +1,16 @@
 build:
-	docker compose build
+	docker compose -f docker-compose.yaml build
 up:
-	docker-compose up -d
+	docker-compose -f docker-compose.yaml up -d
 rebuild:
-	docker compose build bot api
+	docker compose -f docker-compose.yaml build bot api
 stop_all_services:
-	docker compose stop bot api
+	docker compose -f docker-compose.yaml stop bot api
 up_all_services:
-	docker compose up -d
+	docker compose -f docker-compose.yaml up -d
 remove_stopped_containers:
-	docker compose rm bot api
+	docker compose -f docker-compose.yaml rm bot api
 check_lint:
-	docker compose run --rm bot ruff check .
+	docker compose -f docker-compose.yaml run --rm bot ruff check .
 format:
-	docker compose run --rm bot ruff format .
+	docker compose -f docker-compose.yaml run --rm bot ruff format .
