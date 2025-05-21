@@ -38,8 +38,8 @@ def expense_purpose_factory():
 def currency_factory():
     with psycopg2.connect(DB_URL) as conn:
         with conn.cursor() as cursor:
-            cursor.execute("""INSERT INTO currency(name, code, symbol, rate)
-                              VALUES('ЕВРО', 'EUR', '€', 0.93),('РУБЛЬ', 'RUB', 'P', 1.0),('Белорусский рубль', 'BYN', 'B', 2.0);""")
+            cursor.execute("""INSERT INTO currency(name, code, symbol)
+                              VALUES('ЕВРО', 'EUR', '€'),('РУБЛЬ', 'RUB', 'P'),('Белорусский рубль', 'BYN', 'B');""")
         conn.commit()
 
 

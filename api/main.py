@@ -24,7 +24,7 @@ def ping():
 def get_rates():
     with db_client.connection as conn:
         with conn.cursor() as cursor:
-            cursor.execute("""SELECT code, name, symbol, rate
+            cursor.execute("""SELECT code, name, symbol
                             FROM currency""")
             res = cursor.fetchall()
             return jsonify({"rates": res})
