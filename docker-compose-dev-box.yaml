@@ -1,0 +1,8 @@
+services:
+
+  dev_box:
+    build:
+      dockerfile: dev-box/Dockerfile
+    working_dir: /app
+    volumes:
+      - .:/app
