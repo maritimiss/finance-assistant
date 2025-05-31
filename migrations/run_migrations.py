@@ -1,7 +1,8 @@
-import os
-import psycopg2
+from pathlib import Path
+from db import DB
+from db_config import DB_URL
 
-table_for_all_migrations = """
+create_migrations_table_sql = """
     CREATE TABLE IF NOT EXISTS migrations (
         table_id SERIAL PRIMARY KEY,
         table_name TEXT NOT NULL,
@@ -9,63 +10,60 @@ table_for_all_migrations = """
     )
     """
 
-table_for_last_migration = """
-    CREATE TABLE IF NOT EXISTS last_migration (
-        table_id SERIAL PRIMARY KEY,
-        table_name VARCHAR(50) NOT NULL,
-        actual_dt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-    """
+
+def get_sql_files(migr_dir: Path) -> list[Path]:
+    sql_files = sorted(file for file in migr_dir.iterdir() if file.suffix == ".sql")
+    return sql_files
 
 
-def write_all_migrations(db_url: str):
-    with psycopg2.connect(db_url) as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(table_for_all_migrations)
-
-            cursor.execute("SELECT table_name FROM migrations")
-            applied_migrations = {row[0] for row in cursor.fetchall()}
-            migrations_dir = os.path.join(os.path.dirname(__file__))
-            for file in sorted(os.listdir(path=migrations_dir)):
-                if file.endswith(".sql") and file not in applied_migrations:
-                    with open(os.path.join(os.path.dirname(__file__), file)) as f:
-                        cursor.execute(f.read())
-                        cursor.execute(
-                            "INSERT INTO migrations (table_name) VALUES (%s);", (file,)
-                        )
+def get_last_migration(cursor) -> str | None:
+    cursor.execute("SELECT table_name FROM migrations ORDER BY table_id desc LIMIT 1;")
+    last_migration = cursor.fetchone()
+    if not last_migration:
+        return None
+    return last_migration[0]
 
 
-def write_last_migration(db_url: str):
-    with psycopg2.connect(db_url) as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(table_for_last_migration)
+def find_new_migrations(sql_files: list[Path], last_applied: str) -> list[Path]:
+    if sql_files[-1].name == last_applied:
+        return []
+    for index, file in enumerate(sql_files):
+        if file.name == last_applied:
+            new_migrations = sql_files[index + 1:]
+            return new_migrations
+    # На случай, если кто-то добавит левую миграцию вручную.
+    raise Exception(f"Unknown last migration: {last_applied}. Known migrations: {[file.name for file in sql_files]}")
 
-            cursor.execute("SELECT table_name FROM last_migration")
-            last_migration = cursor.fetchone()
 
-            applied_migrations = sorted(
-                file for file in os.listdir() if file.endswith(".sql")
-            )
+def apply_migrations(cursor, new_migrations: list[Path]):
+    for file in new_migrations:
+        cursor.execute(file.read_text())
+        cursor.execute(
+            "INSERT INTO migrations (table_name) VALUES (%s);", (file.name,)
+        )
 
-            if not last_migration:
-                for file in applied_migrations:
-                    cursor.execute(open(file).read())
-                cursor.execute(
-                    "INSERT INTO last_migration (table_name) VALUES (%s);",
-                    (applied_migrations[-1],),
-                )
 
+def run_migrations(db_client: DB, migr_dir: Path):
+    sql_files = get_sql_files(migr_dir)
+    if not sql_files:
+        print("No sql files found.")
+        return
+
+    with db_client.connection as conn:
+        with db_client.connection.cursor() as cursor:
+            cursor.execute(create_migrations_table_sql)
+            last_applied = get_last_migration(cursor)
+
+            if not last_applied:
+                apply_migrations(cursor, sql_files)
             else:
-                last_applied = last_migration[0]
-                new_migrations = applied_migrations[
-                    applied_migrations.index(last_applied) + 1 :
-                ]
+                new_migrations = find_new_migrations(sql_files, last_applied)
+                apply_migrations(cursor, new_migrations)
 
-                for file in new_migrations:
-                    cursor.execute(open(file).read())
+        conn.commit()
 
-                if new_migrations:
-                    cursor.execute(
-                        "UPDATE last_migration SET table_name = %s;",
-                        (new_migrations[-1],),
-                    )
+
+if __name__ == "__main__":
+    db_client = DB(DB_URL)
+    migr_dir = Path(__file__).parent
+    run_migrations(db_client, migr_dir)

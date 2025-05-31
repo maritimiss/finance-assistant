@@ -4,7 +4,9 @@ import time
 
 from api.main import app
 from db_config import DB_URL
-from migrations.run_migrations import write_all_migrations
+from migrations.run_migrations import run_migrations as migrate
+from db import DB
+from pathlib import Path
 
 TABLES = ["expense_purposes", "currency", "user_transaction", "exchange_rate"]
 
@@ -53,9 +55,11 @@ def measure_test_time():
 
 @pytest.fixture(scope="session", autouse=True)
 def run_migrations():
+    db_client = DB(DB_URL)
+    migr_dir = Path(__file__).parent.parent / "migrations"
     start = time.time()
     try:
-        write_all_migrations(DB_URL)
+        migrate(db_client, migr_dir)
     except Exception as e:
         print("Произошла ошибка наката таблиц миграции", e)
     yield
