@@ -23,18 +23,6 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && git fetch origin && git checkout main && git pull origin main'
 
-      - name: Rebuild images
+        name: Docker-compose start services
         run: |
           ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make rebuild'
-
-      - name: Stop old services
-        run: |
-          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make stop_all_services'
-
-      - name: Start new services
-        run: |
-          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make up_all_services'
-
-      - name: Clean up containers
-        run: |
-          ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make remove_stopped_containers'
