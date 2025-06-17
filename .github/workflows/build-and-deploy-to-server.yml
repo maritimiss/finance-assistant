@@ -23,6 +23,6 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && git fetch origin && git checkout main && git pull origin main'
 
-        name: Docker-compose start services
+      - name: Docker-compose start services
         run: |
           ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && make rebuild'
