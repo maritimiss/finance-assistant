@@ -5,9 +5,12 @@ up:
 rebuild:
 	docker compose -f docker-compose.yaml up --build -d --force-recreate bot api
 check_lint:
-	docker compose -f docker-compose.yaml run --rm bot ruff check .
+	docker compose -f docker-compose-dev-box.yaml run --rm dev_box ruff check .
 format:
 	docker compose -f docker-compose-dev-box.yaml run --rm dev_box ruff format . --check
 format-fix:
 	docker compose -f docker-compose-dev-box.yaml run --rm dev_box ruff format .
+check_format:
+	docker compose -f docker-compose-dev-box.yaml run --rm dev_box ruff format . --check
+
 

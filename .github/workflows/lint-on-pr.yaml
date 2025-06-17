@@ -1,0 +1,23 @@
+name: Format Check on PR
+
+on:
+  pull_request:
+    branches:
+      - main
+
+
+jobs:
+  format-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Run format check
+        run: |
+          make check_format
+
+      - name: Run lint check
+        run: |
+          make check_lint

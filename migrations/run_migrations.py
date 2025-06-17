@@ -29,18 +29,18 @@ def find_new_migrations(sql_files: list[Path], last_applied: str) -> list[Path]:
         return []
     for index, file in enumerate(sql_files):
         if file.name == last_applied:
-            new_migrations = sql_files[index + 1:]
+            new_migrations = sql_files[index + 1 :]
             return new_migrations
     # На случай, если кто-то добавит левую миграцию вручную.
-    raise Exception(f"Unknown last migration: {last_applied}. Known migrations: {[file.name for file in sql_files]}")
+    raise Exception(
+        f"Unknown last migration: {last_applied}. Known migrations: {[file.name for file in sql_files]}"
+    )
 
 
 def apply_migrations(cursor, new_migrations: list[Path]):
     for file in new_migrations:
         cursor.execute(file.read_text())
-        cursor.execute(
-            "INSERT INTO migrations (table_name) VALUES (%s);", (file.name,)
-        )
+        cursor.execute("INSERT INTO migrations (table_name) VALUES (%s);", (file.name,))
 
 
 def run_migrations(db_client: DB, migr_dir: Path):
