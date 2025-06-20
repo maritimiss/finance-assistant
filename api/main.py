@@ -1,6 +1,6 @@
 from flask import request, Flask, jsonify
 from db import DB
-from .config import DB_URL
+from config import DB_URL
 
 app = Flask("finance_assistant_api")
 
@@ -18,6 +18,45 @@ def get_purposes() -> list:
 @app.route("/ping")
 def ping():
     return jsonify({"OK": True})
+
+
+@app.route("/transaction", methods =["POST"])
+def create_new_transaction():
+    data = request.json
+    table_fields = ["currency_id", "amount", "expense_purpose_id", "user_telegram_id"]
+    for field in table_fields:
+        if field not in data:
+            return jsonify({"ok": False, "ошибка": f"такое поле в таблице user_transaction отсутствует {field}"}), 400
+
+    if data["amount"] <= 0:
+        return jsonify({"ok": False, "ошибка" : "Сумма должна быть положительной"}), 400
+
+    currency_id = data["currency_id"]
+    amount = data["amount"]
+    expense_purpose_id = data["expense_purpose_id"]
+    user_telegram_id = data["user_telegram_id"]
+    notes = data.get("notes")
+    created_at = data.get("created_at")
+    if created_at is None:
+        from datetime import datetime
+        created_at = datetime.now()
+
+    with db_client.connection:
+        with db_client.connection.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM currency Where id =%s", (currency_id,))
+            if not cursor.fetchone():
+                return jsonify({"ok": False, "ошибка": "неверный currency_id"}), 400
+            cursor.execute("SELECT 1 FROM expense_purposes WHERE id =%s", (expense_purpose_id,))
+            if not cursor.fetchone():
+                return jsonify({"ok": False, "ошибка":"неверный expense_purpose_id"}), 400
+
+            cursor.execute("""INSERT INTO user_transaction
+                                (currency_id, amount, created_at, notes,
+                                expense_purpose_id, user_telegram_id)
+                                VALUES (%s, %s, %s, %s, %s, %s)""",
+                           (currency_id, amount, created_at, notes, expense_purpose_id,
+                            user_telegram_id))
+    return jsonify({"ok": True}), 201
 
 
 @app.route("/get_rates")

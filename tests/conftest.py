@@ -25,24 +25,42 @@ def clean_tables():
 @pytest.fixture()
 def expense_purpose_factory():
     def _insert(*purposes):
+        ids = []
         with psycopg2.connect(DB_URL) as conn:
             with conn.cursor() as cursor:
                 for purpose in purposes:
                     cursor.execute(
-                        "INSERT INTO expense_purposes (purpose) VALUES (%s);",
+                        "INSERT INTO expense_purposes (purpose) VALUES (%s) RETURNING id;",
                         (purpose,),
                     )
-
+                    ids.append(cursor.fetchone()[0])
+                conn.commit()
+            return ids
     return _insert
+
+
+@pytest.fixture
+def db_session():
+    from your_app import db
+    yield db.session
+    db.session.rollback()
 
 
 @pytest.fixture()
 def currency_factory():
-    with psycopg2.connect(DB_URL) as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("""INSERT INTO currency(name, code, symbol)
-                              VALUES('ЕВРО', 'EUR', '€'),('РУБЛЬ', 'RUB', 'P'),('Белорусский рубль', 'BYN', 'B');""")
-        conn.commit()
+    def _insert(*currencies):
+        ids = []
+        with psycopg2.connect(DB_URL) as conn:
+            with conn.cursor() as cursor:
+                for name, code, symbol in currencies:
+                    cursor.execute(
+                        "INSERT INTO currency (name, code, symbol) VALUES (%s, %s, %s) RETURNING id;",
+                        (name, code, symbol)
+                    )
+                    ids.append(cursor.fetchone()[0])
+                conn.commit()
+            return ids
+    return  _insert
 
 
 @pytest.fixture(autouse=True)
