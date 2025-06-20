@@ -1,6 +1,7 @@
-def test_create_transaction_negative(test_client, clean_tables, currency_factory, expense_purpose_factory):
-
-    currency_ids = currency_factory(('USD', 'USD', '$'))
+def test_create_transaction_negative(
+    test_client, clean_tables, currency_factory, expense_purpose_factory
+):
+    currency_ids = currency_factory(("USD", "USD", "$"))
     valid_currency_id = currency_ids[0]
 
     purpose_ids = expense_purpose_factory("Food")
@@ -10,7 +11,7 @@ def test_create_transaction_negative(test_client, clean_tables, currency_factory
         "currency_id": valid_currency_id,
         "amount": 100.0,
         "expense_purpose_id": 99999,
-        "user_telegram_id": 123456789
+        "user_telegram_id": 123456789,
     }
     response = test_client.post("/transaction", json=invalid_data)
     assert response.status_code == 400
@@ -20,7 +21,7 @@ def test_create_transaction_negative(test_client, clean_tables, currency_factory
         "currency_id": valid_currency_id,
         "amount": -100.0,
         "expense_purpose_id": valid_purpose_id,
-        "user_telegram_id": 123456789
+        "user_telegram_id": 123456789,
     }
     response = test_client.post("/transaction", json=invalid_data)
     assert response.status_code == 400
@@ -29,10 +30,9 @@ def test_create_transaction_negative(test_client, clean_tables, currency_factory
     invalid_data = {
         "currency_id": valid_currency_id,
         "expense_purpose_id": valid_purpose_id,
-        "user_telegram_id": 123456789
+        "user_telegram_id": 123456789,
     }
     response = test_client.post("/transaction", json=invalid_data)
     assert response.status_code == 400
     assert response.get_json()["ok"] is False
     assert "amount" in response.get_json()["ошибка"].lower()
-

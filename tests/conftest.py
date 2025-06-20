@@ -36,12 +36,14 @@ def expense_purpose_factory():
                     ids.append(cursor.fetchone()[0])
                 conn.commit()
             return ids
+
     return _insert
 
 
 @pytest.fixture
 def db_session():
     from your_app import db
+
     yield db.session
     db.session.rollback()
 
@@ -55,12 +57,13 @@ def currency_factory():
                 for name, code, symbol in currencies:
                     cursor.execute(
                         "INSERT INTO currency (name, code, symbol) VALUES (%s, %s, %s) RETURNING id;",
-                        (name, code, symbol)
+                        (name, code, symbol),
                     )
                     ids.append(cursor.fetchone()[0])
                 conn.commit()
             return ids
-    return  _insert
+
+    return _insert
 
 
 @pytest.fixture(autouse=True)

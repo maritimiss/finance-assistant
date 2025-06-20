@@ -20,16 +20,21 @@ def ping():
     return jsonify({"OK": True})
 
 
-@app.route("/transaction", methods =["POST"])
+@app.route("/transaction", methods=["POST"])
 def create_new_transaction():
     data = request.json
     table_fields = ["currency_id", "amount", "expense_purpose_id", "user_telegram_id"]
     for field in table_fields:
         if field not in data:
-            return jsonify({"ok": False, "ошибка": f"такое поле в таблице user_transaction отсутствует {field}"}), 400
+            return jsonify(
+                {
+                    "ok": False,
+                    "ошибка": f"такое поле в таблице user_transaction отсутствует {field}",
+                }
+            ), 400
 
     if data["amount"] <= 0:
-        return jsonify({"ok": False, "ошибка" : "Сумма должна быть положительной"}), 400
+        return jsonify({"ok": False, "ошибка": "Сумма должна быть положительной"}), 400
 
     currency_id = data["currency_id"]
     amount = data["amount"]
@@ -39,6 +44,7 @@ def create_new_transaction():
     created_at = data.get("created_at")
     if created_at is None:
         from datetime import datetime
+
         created_at = datetime.now()
 
     with db_client.connection:
@@ -46,16 +52,28 @@ def create_new_transaction():
             cursor.execute("SELECT 1 FROM currency Where id =%s", (currency_id,))
             if not cursor.fetchone():
                 return jsonify({"ok": False, "ошибка": "неверный currency_id"}), 400
-            cursor.execute("SELECT 1 FROM expense_purposes WHERE id =%s", (expense_purpose_id,))
+            cursor.execute(
+                "SELECT 1 FROM expense_purposes WHERE id =%s", (expense_purpose_id,)
+            )
             if not cursor.fetchone():
-                return jsonify({"ok": False, "ошибка":"неверный expense_purpose_id"}), 400
+                return jsonify(
+                    {"ok": False, "ошибка": "неверный expense_purpose_id"}
+                ), 400
 
-            cursor.execute("""INSERT INTO user_transaction
+            cursor.execute(
+                """INSERT INTO user_transaction
                                 (currency_id, amount, created_at, notes,
                                 expense_purpose_id, user_telegram_id)
                                 VALUES (%s, %s, %s, %s, %s, %s)""",
-                           (currency_id, amount, created_at, notes, expense_purpose_id,
-                            user_telegram_id))
+                (
+                    currency_id,
+                    amount,
+                    created_at,
+                    notes,
+                    expense_purpose_id,
+                    user_telegram_id,
+                ),
+            )
     return jsonify({"ok": True}), 201
 
 
