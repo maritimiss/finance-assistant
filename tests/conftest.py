@@ -11,59 +11,43 @@ from pathlib import Path
 TABLES = ["expense_purposes", "currency", "user_transaction", "exchange_rate"]
 
 
+@pytest.fixture
+def db_cursor():
+    with psycopg2.connect(DB_URL) as conn:
+        with conn.cursor() as cursor:
+            yield cursor
+            conn.commit()
+
+
 @pytest.fixture(autouse=True)
-def clean_tables():
+def clean_tables(db_cursor):
     try:
-        with psycopg2.connect(DB_URL) as conn:
-            with conn.cursor() as cursor:
-                for table_name in TABLES:
-                    cursor.execute(f"TRUNCATE TABLE {table_name} CASCADE;")
+        for table_name in TABLES:
+            db_cursor.execute(f"TRUNCATE TABLE {table_name} CASCADE;")
     except Exception as e:
         print("Произошла ошибка очистки таблицы:", e)
 
 
 @pytest.fixture()
-def expense_purpose_factory():
+def expense_purpose_factory(db_cursor):
     def _insert(*purposes):
         ids = []
-        with psycopg2.connect(DB_URL) as conn:
-            with conn.cursor() as cursor:
-                for purpose in purposes:
-                    cursor.execute(
-                        "INSERT INTO expense_purposes (purpose) VALUES (%s) RETURNING id;",
-                        (purpose,),
-                    )
-                    ids.append(cursor.fetchone()[0])
-                conn.commit()
-            return ids
-
+        for purpose in purposes:
+            db_cursor.execute(
+                "INSERT INTO expense_purposes (purpose) VALUES (%s) RETURNING id;",
+                (purpose,),
+            )
+            ids.append(db_cursor.fetchone()[0])
+        return ids
     return _insert
-
-
-@pytest.fixture
-def db_session():
-    from your_app import db
-
-    yield db.session
-    db.session.rollback()
 
 
 @pytest.fixture()
-def currency_factory():
-    def _insert(*currencies):
-        ids = []
-        with psycopg2.connect(DB_URL) as conn:
-            with conn.cursor() as cursor:
-                for name, code, symbol in currencies:
-                    cursor.execute(
-                        "INSERT INTO currency (name, code, symbol) VALUES (%s, %s, %s) RETURNING id;",
-                        (name, code, symbol),
-                    )
-                    ids.append(cursor.fetchone()[0])
-                conn.commit()
-            return ids
-
-    return _insert
+def currency_factory(db_cursor):
+    with psycopg2.connect(DB_URL) as conn:
+        with conn.cursor() as db_cursor:
+            db_cursor.execute("""INSERT INTO currency(name, code, symbol)
+                                VALUES('ЕВРО', 'EUR', '€'),('РУБЛЬ', 'RUB', 'P'),('Белорусский рубль', 'BYN', 'B');""")
 
 
 @pytest.fixture(autouse=True)

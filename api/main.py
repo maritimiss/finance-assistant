@@ -1,11 +1,10 @@
 from flask import request, Flask, jsonify
 from db import DB
-from config import DB_URL
+from .config import DB_URL
 
 app = Flask("finance_assistant_api")
 
 db_client = DB(DB_URL)
-
 
 def get_purposes() -> list:
     with db_client.connection:
@@ -20,61 +19,66 @@ def ping():
     return jsonify({"OK": True})
 
 
-@app.route("/transaction", methods=["POST"])
-def create_new_transaction():
-    data = request.json
-    table_fields = ["currency_id", "amount", "expense_purpose_id", "user_telegram_id"]
-    for field in table_fields:
-        if field not in data:
-            return jsonify(
-                {
-                    "ok": False,
-                    "ошибка": f"такое поле в таблице user_transaction отсутствует {field}",
-                }
-            ), 400
+def validate_transaction_details(data):
+    required_fields = ["currency_id", "amount", "expense_purpose_id", "user_telegram_id"]
+    missing_fields = [field for field in required_fields if field not in data]
+    if missing_fields:
+        raise ValueError(f"Обязательные поля отсутствуют: {', '.join(missing_fields)}",
+                         {"missing_fields": missing_fields})
 
-    if data["amount"] <= 0:
-        return jsonify({"ok": False, "ошибка": "Сумма должна быть положительной"}), 400
-
-    currency_id = data["currency_id"]
-    amount = data["amount"]
-    expense_purpose_id = data["expense_purpose_id"]
-    user_telegram_id = data["user_telegram_id"]
-    notes = data.get("notes")
-    created_at = data.get("created_at")
-    if created_at is None:
-        from datetime import datetime
-
-        created_at = datetime.now()
+    try:
+        amount = float(data["amount"])
+        if amount <= 0:
+            raise ValueError("Поле 'amount' должно быть положительным")
+    except (ValueError, TypeError):
+        raise ValueError("Поле 'amount' должно быть числом")
 
     with db_client.connection:
         with db_client.connection.cursor() as cursor:
-            cursor.execute("SELECT 1 FROM currency Where id =%s", (currency_id,))
+            cursor.execute("SELECT 1 FROM currency Where id =%s", (data["currency_id"],))
             if not cursor.fetchone():
-                return jsonify({"ok": False, "ошибка": "неверный currency_id"}), 400
-            cursor.execute(
-                "SELECT 1 FROM expense_purposes WHERE id =%s", (expense_purpose_id,)
-            )
+                raise ValueError("неверный currency_id")
+            cursor.execute("SELECT 1 FROM expense_purposes WHERE id =%s", (data["expense_purpose_id"],))
             if not cursor.fetchone():
-                return jsonify(
-                    {"ok": False, "ошибка": "неверный expense_purpose_id"}
-                ), 400
+                raise ValueError("Неверный expense_purpose_id")
 
-            cursor.execute(
-                """INSERT INTO user_transaction
-                                (currency_id, amount, created_at, notes,
-                                expense_purpose_id, user_telegram_id)
-                                VALUES (%s, %s, %s, %s, %s, %s)""",
-                (
-                    currency_id,
-                    amount,
-                    created_at,
-                    notes,
-                    expense_purpose_id,
-                    user_telegram_id,
-                ),
-            )
-    return jsonify({"ok": True}), 201
+
+@app.route("/transaction", methods=["POST"])
+def create_new_transaction():
+    try:
+        data = request.json
+        validate_transaction_details(data)
+
+        currency_id = data["currency_id"]
+        amount = float(data["amount"])
+        expense_purpose_id = data["expense_purpose_id"]
+        user_telegram_id = data["user_telegram_id"]
+        notes = data.get("notes")
+        created_at = data.get("created_at")
+
+        with db_client.connection:
+            with db_client.connection.cursor() as cursor:
+                cursor.execute(
+                    """INSERT INTO user_transaction
+                    (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
+                    VALUES (%s, %s, %s, %s, %s, %s)""",
+                    (
+                        currency_id,
+                        amount,
+                        created_at,
+                        notes,
+                        expense_purpose_id,
+                        user_telegram_id
+                    )
+                )
+        return jsonify({"ok":True}), 201
+
+    except ValueError as e:
+        error_message = str(e.args[0]) if e.args else "Ошибка валидации"
+        response = {"ok":False, "ошибка":error_message}
+        if len(e.args) > 1 and isinstance(e.args[1], dict):
+            response.update(e.args[1])
+        return jsonify(response), 400
 
 
 @app.route("/get_rates")
