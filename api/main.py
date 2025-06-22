@@ -1,4 +1,6 @@
 from flask import request, Flask, jsonify
+from sqlalchemy.dialects.mysql import DECIMAL
+
 from db import DB
 from .config import DB_URL
 
@@ -32,8 +34,8 @@ def validate_transaction_details(data):
         return f"Missing required fields: {', '.join(missing_fields)}", False
 
     try:
-        amount = float(data["amount"])
-        if amount <= 0:
+        amount = DECIMAL(str(data["amount"]))
+        if amount <= DECIMAL('0'):
             return "Amount must be positive", False
     except (ValueError, TypeError):
         return "Amount must be number", False
@@ -63,7 +65,7 @@ def create_new_transaction():
 
     try:
         currency_id = data["currency_id"]
-        amount = float(data["amount"])
+        amount = DECIMAL(str(data["amount"]))
         expense_purpose_id = data["expense_purpose_id"]
         user_telegram_id = data["user_telegram_id"]
         notes = data.get("notes")
@@ -87,7 +89,7 @@ def create_new_transaction():
         return jsonify({"ok": True}), 201
 
     except Exception:
-        return jsonify({"ok": False, "error": "Internal server error"}), 500
+        return jsonify({"ok": False, "error": "Internal server error"}), 400
 
 
 @app.route("/get_rates")
