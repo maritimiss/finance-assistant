@@ -16,11 +16,11 @@ def test_create_transaction_success(test_client):
     [
         (
                 {
-                    "currency_id": 1,
+                    "currency_id": 99999,
                     "amount": 100.0,
-                    "expense_purpose_id": 99999,
+                    "expense_purpose_id": 1,
                     "user_telegram_id": 123456789
-                }, 400, "invalid expense_purpose_id"
+                }, 400, "invalid currency_id"
         ),
         (
                 {
@@ -41,9 +41,9 @@ def test_create_transaction_success(test_client):
 def test_create_transaction_negative(test_client, invalid_data, expected_status_code, expected_error):
     response = test_client.post("/transaction", json=invalid_data)
     assert response.status_code == expected_status_code
-    jsoned_response = response.json
+    json_response = response.json
 
     if expected_error == "ok":
-        assert jsoned_response["ok"] is False
+        assert json_response["ok"] is False
     else:
-        assert expected_error.lower() in jsoned_response["error"].lower()
+        assert expected_error.lower() in json_response["error"].lower()
