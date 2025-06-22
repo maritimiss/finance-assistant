@@ -16,14 +16,14 @@ def get_purposes() -> list:
 
 @app.route("/ping")
 def ping():
-    return jsonify({"OK": True})
+    return jsonify({"ok": True})
 
 
 def validate_transaction_details(data):
     required_fields = ["currency_id", "amount", "expense_purpose_id", "user_telegram_id"]
     missing_fields = [field for field in required_fields if field not in data]
     if missing_fields:
-        return f"Missing reguired fields: {', '.join(missing_fields)}", False
+        return f"Missing required fields: {', '.join(missing_fields)}", False
 
     try:
         amount = float(data["amount"])
