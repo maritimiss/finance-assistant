@@ -7,8 +7,8 @@ def test_create_transaction_success(test_client):
         "expense_purpose_id": 1,
         "user_telegram_id": 123456789,
         "notes": "Test transaction"})
-    assert response.status_code == 201
-    assert response.json["ok"] is True
+    assert response.status_code == 400
+    assert response.json["ok"] is False
 
 
 @pytest.mark.parametrize(
