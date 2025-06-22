@@ -86,7 +86,7 @@ def create_new_transaction():
                 )
         return jsonify({"ok": True}), 201
 
-    except Exception as e:
+    except Exception:
         return jsonify({"ok": False, "error": "Internal server error"}), 500
 
 
