@@ -81,7 +81,8 @@ def create_new_transaction():
                         created_at,
                         notes,
                         expense_purpose_id,
-                        user_telegram_id,),
+                        user_telegram_id,
+                    ),
                 )
         return jsonify({"ok": True}), 201
 
