@@ -75,7 +75,13 @@ def create_new_transaction():
                     """INSERT INTO user_transaction
                     (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
                     VALUES (%s, %s, %s, %s, %s, %s)""",
-                    (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id,),
+                    (
+                        currency_id,
+                        amount,
+                        created_at,
+                        notes,
+                        expense_purpose_id,
+                        user_telegram_id,),
                 )
         return jsonify({"ok": True}), 201
 
