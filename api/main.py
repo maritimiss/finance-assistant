@@ -6,6 +6,7 @@ app = Flask("finance_assistant_api")
 
 db_client = DB(DB_URL)
 
+
 def get_purposes() -> list:
     with db_client.connection:
         with db_client.connection.cursor() as cursor:
@@ -20,7 +21,12 @@ def ping():
 
 
 def validate_transaction_details(data):
-    required_fields = ["currency_id", "amount", "expense_purpose_id", "user_telegram_id"]
+    required_fields = [
+        "currency_id",
+        "amount",
+        "expense_purpose_id",
+        "user_telegram_id",
+    ]
     missing_fields = [field for field in required_fields if field not in data]
     if missing_fields:
         return f"Missing required fields: {', '.join(missing_fields)}", False
@@ -34,20 +40,26 @@ def validate_transaction_details(data):
 
     with db_client.connection:
         with db_client.connection.cursor() as cursor:
-            cursor.execute("SELECT 1 FROM currency Where id =%s", (data["currency_id"],))
+            cursor.execute(
+                "SELECT 1 FROM currency Where id =%s", (data["currency_id"],)
+            )
             if not cursor.fetchone():
                 return "Invalid currency_id", False
-            cursor.execute("SELECT 1 FROM expense_purposes WHERE id =%s", (data["expense_purpose_id"],))
+            cursor.execute(
+                "SELECT 1 FROM expense_purposes WHERE id =%s",
+                (data["expense_purpose_id"],),
+            )
             if not cursor.fetchone():
                 return "Invalid expense_purpose_id", False
     return None, True
+
 
 @app.route("/transaction", methods=["POST"])
 def create_new_transaction():
     data = request.json
     error, is_valid = validate_transaction_details(data)
     if not is_valid:
-        return jsonify({"ok": False, "error":error}), 400
+        return jsonify({"ok": False, "error": error}), 400
 
     try:
         currency_id = data["currency_id"]
@@ -63,12 +75,19 @@ def create_new_transaction():
                     """INSERT INTO user_transaction
                     (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
                     VALUES (%s, %s, %s, %s, %s, %s)""",
-                    (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
+                    (
+                        currency_id,
+                        amount,
+                        created_at,
+                        notes,
+                        expense_purpose_id,
+                        user_telegram_id,
+                    ),
                 )
-        return jsonify({"ok":True}), 201
+        return jsonify({"ok": True}), 201
 
     except Exception as e:
-        return jsonify({"ok":False, "error": "Internal server error"}), 500
+        return jsonify({"ok": False, "error": "Internal server error"}), 500
 
 
 @app.route("/get_rates")
