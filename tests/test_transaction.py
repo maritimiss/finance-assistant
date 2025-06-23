@@ -12,8 +12,8 @@ def test_create_transaction_success(test_client):
             "notes": "Test transaction",
         },
     )
-    assert response.status_code == 400
-    assert response.json["ok"] is False
+    assert response.status_code == 201
+    assert response.json["ok"] is True
 
 
 @pytest.mark.parametrize(
@@ -27,7 +27,7 @@ def test_create_transaction_success(test_client):
                 "user_telegram_id": 123456789,
             },
             400,
-            "invalid currency_id",
+            "Amount must be number",
         ),
         (
             {

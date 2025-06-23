@@ -50,38 +50,41 @@ def create_new_transaction():
     if not is_valid:
         return jsonify({"ok": False, "error": error}), 400
 
-        currency_id = data["currency_id"]
-        amount = DECIMAL(str(data["amount"]))
-        expense_purpose_id = data["expense_purpose_id"]
-        user_telegram_id = data["user_telegram_id"]
-        notes = data.get("notes")
-        created_at = data.get("created_at")
-        try:
-            with db_client.connection:
-                with db_client.connection.cursor() as cursor:
-                    cursor.execute("SELECT 1 FROM currency WHERE id = %s", (currency_id,))
-                    if not cursor.fetchone():
-                        return jsonify({"ok": False, "error": "Invalid currency_id"}), 400
-                    cursor.execute("SELECT 1 FROM expense_purpose WHERE id = %s", (expense_purpose_id,))
-                    if not cursor.fetchone():
-                        return jsonify({"ok": False, "error":"Invalid expense_purpose_id"}), 400
-                    cursor.execute(
-                        """INSERT INTO user_transaction
-                        (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
-                        VALUES (%s, %s, %s, %s, %s, %s)""",
-                    (
-                        currency_id,
-                        amount,
-                        created_at,
-                        notes,
-                        expense_purpose_id,
-                        user_telegram_id,
-                    ),
-                )
-            return jsonify({"ok": True}), 201
+    currency_id = data["currency_id"]
+    amount = DECIMAL(str(data["amount"]))
+    expense_purpose_id = data["expense_purpose_id"]
+    user_telegram_id = data["user_telegram_id"]
+    notes = data.get("notes")
+    created_at = data.get("created_at")
 
-        except Exception:
-            return jsonify({"ok": False, "error": "Internal server error"}), 400
+    try:
+        with db_client.connection:
+            with db_client.connection.cursor() as cursor:
+                cursor.execute("SELECT 1 FROM currency WHERE id = %s", (currency_id,))
+                if not cursor.fetchone():
+                    return jsonify({"ok": False, "error": "Invalid currency_id"}), 400
+                cursor.execute("SELECT 1 FROM expense_purposes WHERE id = %s", (expense_purpose_id,))
+                if not cursor.fetchone():
+                    return jsonify({"ok": False, "error":"Invalid expense_purpose_id"}), 400
+                if amount <= DECIMAL('0'):
+                    return jsonify({"ok": False, "error":"Amount must be positive"}), 400
+                cursor.execute(
+                    """INSERT INTO user_transaction
+                    (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
+                    VALUES (%s, %s, %s, %s, %s, %s)""",
+                (
+                    currency_id,
+                    amount,
+                    created_at,
+                    notes,
+                    expense_purpose_id,
+                    user_telegram_id,
+                ),
+            )
+        return jsonify({"ok": True}), 201
+
+    except Exception:
+        return jsonify({"ok": False, "error": "Internal server error"}), 400
 
 
 @app.route("/get_rates")
