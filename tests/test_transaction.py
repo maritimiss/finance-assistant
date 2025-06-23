@@ -42,7 +42,7 @@ def test_create_transaction_success(test_client):
         (
             {"currency_id": 1, "expense_purpose_id": 1, "user_telegram_id": 123456789},
             400,
-            "Missing fields: amount",
+            "missing required fields: amount",
         ),
     ],
 )
