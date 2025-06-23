@@ -1,8 +1,9 @@
+from decimal import Decimal
 from flask import request, Flask, jsonify
-from sqlalchemy.dialects.mysql import DECIMAL
 
 from db import DB
-from config import DB_URL
+from .config import DB_URL
+
 
 app = Flask("finance_assistant_api")
 
@@ -32,13 +33,13 @@ def validate_transaction_details(data):
     missing_fields = [field for field in required_fields if field not in data]
     if missing_fields:
         return f"Missing required fields: {', '.join(missing_fields)}", False
-
     try:
-        amount = DECIMAL(str(data["amount"]))
-        if amount <= DECIMAL('0'):
-            return "Amount must be positive", False
+        amount = Decimal(str(data["amount"]))
     except (ValueError, TypeError):
         return "Amount must be number", False
+
+    if amount <= Decimal("0"):
+        return "Amount must be positive", False
 
     return None, True
 
@@ -50,8 +51,20 @@ def create_new_transaction():
     if not is_valid:
         return jsonify({"ok": False, "error": error}), 400
 
+    required_fields = [
+        "currency_id",
+        "amount",
+        "expense_purpose_id",
+        "user_telegram_id",
+    ]
+    if not all(field in data for field in required_fields):
+        missing = [f for f in required_fields if f not in data]
+        return jsonify(
+            {"ok": False, "error": f"Missing fields: {', '.join(missing)}"}
+        ), 400
+
     currency_id = data["currency_id"]
-    amount = DECIMAL(str(data["amount"]))
+    amount = Decimal(str(data["amount"]))
     expense_purpose_id = data["expense_purpose_id"]
     user_telegram_id = data["user_telegram_id"]
     notes = data.get("notes")
@@ -63,24 +76,34 @@ def create_new_transaction():
                 cursor.execute("SELECT 1 FROM currency WHERE id = %s", (currency_id,))
                 if not cursor.fetchone():
                     return jsonify({"ok": False, "error": "Invalid currency_id"}), 400
-                cursor.execute("SELECT 1 FROM expense_purposes WHERE id = %s", (expense_purpose_id,))
+
+                cursor.execute(
+                    "SELECT 1 FROM expense_purposes WHERE id = %s",
+                    (expense_purpose_id,),
+                )
                 if not cursor.fetchone():
-                    return jsonify({"ok": False, "error":"Invalid expense_purpose_id"}), 400
-                if amount <= DECIMAL('0'):
-                    return jsonify({"ok": False, "error":"Amount must be positive"}), 400
+                    return jsonify(
+                        {"ok": False, "error": "Expense purpose not found"}
+                    ), 400
+
+                if amount <= Decimal("0"):
+                    return jsonify(
+                        {"ok": False, "error": "Amount must be positive"}
+                    ), 400
+
                 cursor.execute(
                     """INSERT INTO user_transaction
-                    (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
-                    VALUES (%s, %s, %s, %s, %s, %s)""",
-                (
-                    currency_id,
-                    amount,
-                    created_at,
-                    notes,
-                    expense_purpose_id,
-                    user_telegram_id,
-                ),
-            )
+                        (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
+                        VALUES (%s, %s, %s, %s, %s)""",
+                    (
+                        currency_id,
+                        amount,
+                        created_at,
+                        notes,
+                        expense_purpose_id,
+                        user_telegram_id,
+                    ),
+                )
         return jsonify({"ok": True}), 201
 
     except Exception:
