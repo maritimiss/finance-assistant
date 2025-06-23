@@ -1,0 +1,2 @@
+ALTER TABLE user_transaction
+ALTER COLUMN amount TYPE DECIMAL(19,4)
