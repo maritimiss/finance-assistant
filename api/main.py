@@ -57,7 +57,17 @@ def create_new_transaction():
                 cursor.execute("SELECT 1")
                 if not cursor.fetchone():
                     return jsonify({"ok": False, "error": "DB connection failed"}), 400
-
+                cursor.execute("""INSERT INTO user_transaction
+                (currency_id, amount, expense_purpose_id, user_telegram_id, notes)
+                VALUES (%s, %s, %s, %s, %s)""",
+                                (
+                                data["currency_id"],
+                                Decimal(str(data["amount"])),
+                                data["expense_purpose_id"],
+                                data["user_telegram_id"],
+                                data.get("notes", ""),
+                               ),
+                )
         return jsonify({"ok": True}), 201
 
     except Exception:
