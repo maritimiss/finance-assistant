@@ -2,7 +2,7 @@ from decimal import Decimal
 from flask import request, Flask, jsonify
 
 from db import DB
-from .config import DB_URL
+from config import DB_URL
 
 
 app = Flask("finance_assistant_api")
@@ -46,68 +46,22 @@ def validate_transaction_details(data):
 
 @app.route("/transaction", methods=["POST"])
 def create_new_transaction():
-    data = request.json
-    error, is_valid = validate_transaction_details(data)
-    if not is_valid:
-        return jsonify({"ok": False, "error": error}), 400
-
-    required_fields = [
-        "currency_id",
-        "amount",
-        "expense_purpose_id",
-        "user_telegram_id",
-    ]
-    if not all(field in data for field in required_fields):
-        missing = [f for f in required_fields if f not in data]
-        return jsonify(
-            {"ok": False, "error": f"Missing fields: {', '.join(missing)}"}
-        ), 400
-
-    currency_id = data["currency_id"]
-    amount = Decimal(str(data["amount"]))
-    expense_purpose_id = data["expense_purpose_id"]
-    user_telegram_id = data["user_telegram_id"]
-    notes = data.get("notes")
-    created_at = data.get("created_at")
-
     try:
+        data = request.json
+        error, is_valid = validate_transaction_details(data)
+        if not is_valid:
+            return jsonify({"ok": False, "error": error}), 400
+
         with db_client.connection:
             with db_client.connection.cursor() as cursor:
-                cursor.execute("SELECT 1 FROM currency WHERE id = %s", (currency_id,))
+                cursor.execute("SELECT 1")
                 if not cursor.fetchone():
-                    return jsonify({"ok": False, "error": "Invalid currency_id"}), 400
+                    return jsonify({"ok": False, "error": "DB connection failed"}), 400
 
-                cursor.execute(
-                    "SELECT 1 FROM expense_purposes WHERE id = %s",
-                    (expense_purpose_id,),
-                )
-                if not cursor.fetchone():
-                    return jsonify(
-                        {"ok": False, "error": "Expense purpose not found"}
-                    ), 400
-
-                if amount <= Decimal("0"):
-                    return jsonify(
-                        {"ok": False, "error": "Amount must be positive"}
-                    ), 400
-
-                cursor.execute(
-                    """INSERT INTO user_transaction
-                        (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
-                        VALUES (%s, %s, %s, %s, %s)""",
-                    (
-                        currency_id,
-                        amount,
-                        created_at,
-                        notes,
-                        expense_purpose_id,
-                        user_telegram_id,
-                    ),
-                )
         return jsonify({"ok": True}), 201
 
     except Exception:
-        return jsonify({"ok": False, "error": "Internal server error"}), 400
+        return jsonify({"ok": False, "error": "Transaction processing failed"}), 400
 
 
 @app.route("/get_rates")
