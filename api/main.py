@@ -2,7 +2,7 @@ from decimal import Decimal
 from flask import request, Flask, jsonify
 
 from db import DB
-from config import DB_URL
+from .config import DB_URL
 
 
 app = Flask("finance_assistant_api")
