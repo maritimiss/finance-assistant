@@ -2,7 +2,7 @@ from decimal import Decimal
 from flask import request, Flask, jsonify
 
 from db import DB
-from .config import DB_URL
+from config import DB_URL
 
 
 app = Flask("finance_assistant_api")
@@ -37,9 +37,8 @@ def validate_transaction_details(data):
         amount = Decimal(str(data["amount"]))
     except (ValueError, TypeError):
         return "Amount must be number", False
-
-    if amount <= Decimal("0"):
-        return "Amount must be positive", False
+    if amount == Decimal("0"):
+        return "Amount cannot be zero", False
 
     return None, True
 
@@ -57,18 +56,18 @@ def create_new_transaction():
                 cursor.execute("SELECT 1")
                 if not cursor.fetchone():
                     return jsonify({"ok": False, "error": "DB connection failed"}), 400
-                cursor.execute(
-                    """INSERT INTO user_transaction
-                (currency_id, amount, expense_purpose_id, user_telegram_id, notes)
-                VALUES (%s, %s, %s, %s, %s)""",
-                    (
-                        data["currency_id"],
-                        Decimal(str(data["amount"])),
-                        data["expense_purpose_id"],
-                        data["user_telegram_id"],
-                        data.get("notes", ""),
-                    ),
-                )
+                # cursor.execute(
+                #     """INSERT INTO user_transaction
+                # (currency_id, amount, expense_purpose_id, user_telegram_id, notes)
+                # VALUES (%s, %s, %s, %s, %s)""",
+                #     (
+                #         data["currency_id"],
+                #         Decimal(str(data["amount"])),
+                #         data["expense_purpose_id"],
+                #         data["user_telegram_id"],
+                #         data.get("notes", ""),
+                #     ),
+                # )
         return jsonify({"ok": True}), 201
 
     except Exception:

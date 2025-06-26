@@ -32,12 +32,12 @@ def test_create_transaction_success(test_client):
         (
             {
                 "currency_id": 1,
-                "amount": -100.0,
+                "amount": 0.0,
                 "expense_purpose_id": 1,
                 "user_telegram_id": 123456789,
             },
             400,
-            "Amount must be positive",
+            "Amount cannot be zero",
         ),
         (
             {"currency_id": 1, "expense_purpose_id": 1, "user_telegram_id": 123456789},
