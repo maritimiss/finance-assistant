@@ -36,6 +36,7 @@ def expense_purpose_factory(db_cursor):
                 "INSERT INTO expense_purposes (purpose) VALUES (%s);",
                 (purpose,),
             )
+
     return _insert
 
 
