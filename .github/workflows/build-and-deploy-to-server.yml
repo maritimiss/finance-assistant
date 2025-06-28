@@ -18,7 +18,6 @@ jobs:
           sudo chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H 77.73.238.141 >> ~/.ssh/known_hosts
 
-
       - name: Main pull
         run: |
           ssh -i ~/.ssh/id_rsa root@77.73.238.141 'cd ./finance_assistant/finance-assistant && git fetch origin && git checkout main && git pull origin main'
