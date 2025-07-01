@@ -9,6 +9,8 @@ services:
     depends_on:
       postgres_db:
         condition: service_healthy
+      migration-runner:
+        condition: service_completed_successfully
     networks:
       - common
 
@@ -21,6 +23,8 @@ services:
     depends_on:
       postgres_db:
         condition: service_healthy
+      migration-runner:
+        condition: service_completed_successfully
     networks:
       - common
 
@@ -33,6 +37,8 @@ services:
     depends_on:
       postgres_db:
         condition: service_healthy
+      migration-runner:
+        condition: service_completed_successfully
     ports:
       - "5001:5001"
     networks:
@@ -53,6 +59,18 @@ services:
     restart: always
     networks:
       - common
+
+  migration-runner:
+    build:
+      dockerfile: migrations/Dockerfile
+    env_file:
+      - migrations/.env
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+    networks:
+      - common
+
 
 networks:
   common:
