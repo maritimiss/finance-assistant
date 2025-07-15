@@ -31,14 +31,11 @@ def clean_tables(db_cursor):
 @pytest.fixture()
 def expense_purpose_factory(db_cursor):
     def _insert(*purposes):
-        ids = []
         for purpose in purposes:
             db_cursor.execute(
-                "INSERT INTO expense_purposes (purpose) VALUES (%s) RETURNING id;",
+                "INSERT INTO expense_purposes (purpose) VALUES (%s);",
                 (purpose,),
             )
-            ids.append(db_cursor.fetchone()[0])
-        return ids
 
     return _insert
 
@@ -47,7 +44,6 @@ def expense_purpose_factory(db_cursor):
 def currency_factory(db_cursor):
     db_cursor.execute("""INSERT INTO currency(id, name, code, symbol)
                         VALUES(1, 'ЕВРО', 'EUR', '€'),(2, 'РУБЛЬ', 'RUB', 'P'),(3, 'Белорусский рубль', 'BYN', 'B');""")
-    db_cursor.connection.commit()
 
 
 @pytest.fixture(autouse=True)

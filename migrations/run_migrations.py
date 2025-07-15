@@ -41,6 +41,7 @@ def apply_migrations(cursor, new_migrations: list[Path]):
     for file in new_migrations:
         cursor.execute(file.read_text())
         cursor.execute("INSERT INTO migrations (table_name) VALUES (%s);", (file.name,))
+        print(f"Applied {file.name}")
 
 
 def run_migrations(db_client: DB, migr_dir: Path):
@@ -61,6 +62,7 @@ def run_migrations(db_client: DB, migr_dir: Path):
                 apply_migrations(cursor, new_migrations)
 
         conn.commit()
+    print(f"DB is at {sql_files[-1].name}")
 
 
 if __name__ == "__main__":
