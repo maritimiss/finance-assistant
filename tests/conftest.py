@@ -2,8 +2,10 @@ import psycopg2
 import pytest
 import time
 
+
 from api.main import app
 from db_config import DB_URL
+from datetime import datetime
 from migrations.run_migrations import run_migrations as migrate
 from db import DB
 from pathlib import Path
@@ -28,14 +30,18 @@ def clean_tables(db_cursor):
         print("Произошла ошибка очистки таблицы:", e)
 
 
-@pytest.fixture()
+@pytest.fixture
 def expense_purpose_factory(db_cursor):
     def _insert(*purposes):
+        ids = []
         for purpose in purposes:
             db_cursor.execute(
-                "INSERT INTO expense_purposes (purpose) VALUES (%s);",
+                "INSERT INTO expense_purposes (purpose) VALUES (%s) RETURNING id;",
                 (purpose,),
             )
+            inserted_id = db_cursor.fetchone()[0]
+            ids.append(inserted_id)
+        return ids
 
     return _insert
 
@@ -66,6 +72,25 @@ def run_migrations():
     yield
     duration = time.time() - start
     print(f"\n Вся тестовая сессия заняла {duration:.2f} сек")
+
+
+@pytest.fixture
+def transaction_factory(db_cursor):
+    def create_transaction(purpose_ids):
+        insert_query = """
+            INSERT INTO user_transaction 
+            (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """
+        db_cursor.execute(
+            insert_query, (1, 100.0, datetime.now(), "income", purpose_ids[0], 12345)
+        )
+        db_cursor.execute(
+            insert_query, (1, -10.0, datetime.now(), "expense", purpose_ids[1], 12345)
+        )
+        db_cursor.connection.commit()
+
+    return create_transaction
 
 
 @pytest.fixture(scope="module", autouse=True)

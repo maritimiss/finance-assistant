@@ -1,5 +1,6 @@
 from decimal import Decimal
 from flask import request, Flask, jsonify
+from datetime import datetime
 
 from db import DB
 from config import DB_URL
@@ -72,6 +73,107 @@ def create_new_transaction():
 
     except Exception:
         return jsonify({"ok": False, "error": "Transaction processing failed"}), 400
+
+
+@app.route("/transaction", methods=["GET"])
+def get_transaction():
+    user_id = request.args.get("user_telegram_id")
+    expense_purpose_id = request.args.get("expense_purpose_id")
+    date_from = request.args.get("date_from")
+    date_to = request.args.get("date_to")
+    sort = request.args.get("sort", "desc")
+    transaction_type = request.args.get("transaction_type")
+
+    valid_types = {None, "income", "expense"}
+    if transaction_type not in valid_types:
+        return jsonify({"error": "Invalid transaction type"}), 400
+
+    def valid_date(s):
+        try:
+            datetime.fromisoformat(s)
+            return True
+        except Exception:
+            return False
+
+    if date_from and not valid_date(date_from):
+        return jsonify({"error": "Invalid date_from format"}), 400
+    if date_to and not valid_date(date_to):
+        return jsonify({"error": "Invalid date_to format"}), 400
+    if date_from and date_to:
+        d_from = datetime.fromisoformat(date_from)
+        d_to = datetime.fromisoformat(date_to)
+        if d_to < d_from:
+            return jsonify(
+                {"error": "date_to must be great than or equal to date_from"}
+            ), 400
+
+    sort_order = "ASC" if sort.lower() == "asc" else "DESC"
+
+    where = []
+    params = []
+
+    if transaction_type == "income":
+        where.append("amount >= 0")
+    elif transaction_type == "expense":
+        where.append("amount < 0")
+    if date_from:
+        where.append("created_at >= %s")
+        params.append(date_from)
+    if date_to:
+        where.append("created_at <= %s")
+        params.append(date_to)
+    if user_id:
+        where.append("user_telegram_id = %s")
+        params.append(user_id)
+    if expense_purpose_id:
+        where.append("expense_purpose_id = %s")
+        params.append(expense_purpose_id)
+
+    where_clause = f"WHERE {' AND '.join(where)}" if where else ""
+
+    try:
+        limit = int(request.args.get("limit", 20))
+    except ValueError:
+        return jsonify({"error": "limit must be integer"}), 400
+    try:
+        offset = int(request.args.get("offset", 0))
+    except ValueError:
+        return jsonify({"error": "offset must be integer"}), 400
+
+    query = f"""
+        SELECT 
+            id,
+            currency_id,
+            amount,
+            created_at,
+            notes,
+            expense_purpose_id,
+            user_telegram_id
+        FROM user_transaction
+        {where_clause}
+        ORDER BY created_at {sort_order}
+        LIMIT %s OFFSET %s
+    """
+    params.append(limit)
+    params.append(offset)
+
+    with db_client.connection:
+        with db_client.connection.cursor() as cursor:
+            cursor.execute(query, params)
+            rows = cursor.fetchall()
+    transactions = [
+        {
+            "id": row[0],
+            "currency_id": row[1],
+            "amount": float(row[2]),
+            "created_at": row[3].isoformat(),
+            "notes": row[4],
+            "expense_purpose_id": row[5],
+            "user_telegram_id": row[6],
+        }
+        for row in rows
+    ]
+    return jsonify(transactions)
 
 
 @app.route("/get_rates")
