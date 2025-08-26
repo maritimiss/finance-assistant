@@ -48,6 +48,7 @@ def validate_transaction_details(data):
 def create_new_transaction():
     try:
         data = request.json
+        currency_id = data.get("currency_id", 1)
         error, is_valid = validate_transaction_details(data)
         if not is_valid:
             return jsonify({"ok": False, "error": error}), 400
@@ -59,11 +60,12 @@ def create_new_transaction():
                     return jsonify({"ok": False, "error": "DB connection failed"}), 400
                 cursor.execute(
                     """INSERT INTO user_transaction
-                (currency_id, amount, expense_purpose_id, user_telegram_id, notes)
-                VALUES (%s, %s, %s, %s, %s)""",
+                (currency_id, amount, created_at, expense_purpose_id, user_telegram_id, notes)
+                VALUES (%s, %s, %s, %s, %s, %s)""",
                     (
-                        data["currency_id"],
+                        currency_id,
                         Decimal(str(data["amount"])),
+                        data.get("created_at"),
                         data["expense_purpose_id"],
                         data["user_telegram_id"],
                         data.get("notes", ""),

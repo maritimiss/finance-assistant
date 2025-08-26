@@ -5,51 +5,91 @@ import time
 
 from api.main import app
 from db_config import DB_URL
-from datetime import datetime
 from migrations.run_migrations import run_migrations as migrate
 from db import DB
 from pathlib import Path
+from datetime import datetime
 
 TABLES = ["expense_purposes", "currency", "user_transaction", "exchange_rate"]
 
 
-@pytest.fixture
-def db_cursor():
-    with psycopg2.connect(DB_URL) as conn:
-        with conn.cursor() as cursor:
-            yield cursor
-            conn.commit()
-
-
 @pytest.fixture(autouse=True)
-def clean_tables(db_cursor):
+def clean_tables():
     try:
-        for table_name in TABLES:
-            db_cursor.execute(f"TRUNCATE TABLE {table_name} CASCADE;")
+        with psycopg2.connect(DB_URL) as conn:
+            with conn.cursor() as cursor:
+                for table_name in TABLES:
+                    cursor.execute(f"TRUNCATE TABLE {table_name} CASCADE;")
     except Exception as e:
         print("Произошла ошибка очистки таблицы:", e)
 
 
 @pytest.fixture
-def expense_purpose_factory(db_cursor):
+def expense_purpose_factory():
     def _insert(*purposes):
-        ids = []
-        for purpose in purposes:
-            db_cursor.execute(
-                "INSERT INTO expense_purposes (purpose) VALUES (%s) RETURNING id;",
-                (purpose,),
-            )
-            inserted_id = db_cursor.fetchone()[0]
-            ids.append(inserted_id)
-        return ids
+        with psycopg2.connect(DB_URL) as conn:
+            with conn.cursor() as cursor:
+                for purpose in purposes:
+                    cursor.execute(
+                        "INSERT INTO expense_purposes (purpose) VALUES (%s);",
+                        (purpose,),
+                    )
 
     return _insert
 
 
-@pytest.fixture(autouse=True)
-def currency_factory(db_cursor):
-    db_cursor.execute("""INSERT INTO currency(id, name, code, symbol)
-                        VALUES(1, 'ЕВРО', 'EUR', '€'),(2, 'РУБЛЬ', 'RUB', 'P'),(3, 'Белорусский рубль', 'BYN', 'B');""")
+@pytest.fixture()
+def transaction_factory():
+    def create_transaction(
+        currency_id=1,
+        amount=100,
+        notes="notes",
+        expense_purpose_id=1,
+        user_telegram_id=12345,
+    ):
+        insert_data = """
+                INSERT INTO user_transaction(currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
+                VALUES (%s, %s, %s, %s, %s,%s) RETURNING id
+                """
+        with psycopg2.connect(DB_URL) as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO currency(id, name, code, symbol)
+                    VALUES (1, 'Рубль', 'RUB', '₽')
+                    ON CONFLICT (id) DO NOTHING;
+                    """
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO expense_purposes (id, purpose)
+                    VALUES (1, 'продукты')
+                    ON CONFLICT (id) DO NOTHING;
+                    """
+                )
+                cursor.execute(
+                    insert_data,
+                    (
+                        currency_id,
+                        amount,
+                        datetime.now(),
+                        notes,
+                        expense_purpose_id,
+                        user_telegram_id,
+                    ),
+                )
+                conn.commit()
+
+    return create_transaction()
+
+
+@pytest.fixture()
+def currency_factory():
+    with psycopg2.connect(DB_URL) as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("""INSERT INTO currency(name, code, symbol)
+                              VALUES('ЕВРО', 'EUR', '€'),('РУБЛЬ', 'RUB', 'P'),('Белорусский рубль', 'BYN', 'B');""")
+        conn.commit()
 
 
 @pytest.fixture(autouse=True)
