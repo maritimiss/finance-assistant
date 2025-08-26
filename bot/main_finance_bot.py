@@ -3,12 +3,11 @@ import logging
 
 from telebot import TeleBot
 
-from bot.api_clients import FinanceApiClient
+from bot.api_clients import FinanceApiClient, InvalidCurrencyCode
 
 from telebot.types import ReplyKeyboardRemove
 from common.currency_rates import get_currency_data
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
-import json
 import psycopg2
 from telebot.types import Message, ReplyKeyboardMarkup, KeyboardButton
 from db_config import DB_URL
@@ -88,9 +87,11 @@ def confirm_add_purpose(call):
     new_purpose = call.data.replace("confirm_", "")
     logging.info(f"Подтверждено добавление категории: {new_purpose}")
     try:
-        response = bot.api_client.add_purpose(new_purpose)
-        logging.info(f"Ответ от сервера: {response.status_code}, {response.json()}")
-        if response.status_code == 200:
+        currency_data = bot.api_client.add_purpose(new_purpose)
+        logging.info(
+            f"Ответ от сервера: {currency_data.status_code}, {currency_data.json()}"
+        )
+        if currency_data.status_code == 200:
             bot.send_message(
                 call.message.chat.id,
                 f"Категория '{new_purpose}' добавлена успешно.",
@@ -98,7 +99,7 @@ def confirm_add_purpose(call):
             )
         else:
             bot.send_message(call.message.chat.id, "Не удалось добавить категорию.")
-            logging.error(f"Ошибка при добавлении категории: {response.json()}")
+            logging.error(f"Ошибка при добавлении категории: {currency_data.json()}")
     except requests.exceptions.RequestException as e:
         bot.send_message(
             call.message.chat.id, "Ошибка связи с сервером. Попробуйте позже."
@@ -318,8 +319,8 @@ def get_expense_categories() -> dict:
 @bot.message_handler(commands=["list_purposes"])
 def list_purposes(message) -> None:
     try:
-        response = bot.api_client.list_purposes()
-        purposes = response.get("data", [])
+        currency_data = bot.api_client.list_purposes()
+        purposes = currency_data.get("data", [])
     except Exception as e:
         bot.send_message(message.chat.id, f"{str(e)}")
         logging.error(f"Ошибка запроса к API: {e}")
@@ -343,47 +344,58 @@ def add_currency_command(message: Message):
 
 
 def processing_currency(message: Message):
+    code = message.text.strip().upper()
     try:
-        save_new_currency_to_db(message.text)
-    except ValueError as e:
+        api_client.validate_currency_code(code)
+        save_new_currency_to_db(code)
+    except InvalidCurrencyCode:
         markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
         markup.add(KeyboardButton("✅"), (KeyboardButton("❌")))
-
-        bot.send_message(message.chat.id, str(e), reply_markup=markup)
+        bot.send_message(
+            message.chat.id,
+            f"Валюты {code} не существует! Попробуйте снова.",
+            reply_markup=markup,
+        )
         bot.register_next_step_handler(message, retry_currency_input)
     except psycopg2.errors.UniqueViolation:
-        bot.send_message(message.chat.id, f"Валюта {message.text} уже существует!")
+        bot.send_message(message.chat.id, f"Валюта {code} уже существует!")
+    except ValueError as e:
+        bot.send_message(message.chat.id, str(e))
+        bot.register_next_step_handler(message, processing_currency)
     else:
-        bot.send_message(message.chat.id, f"Валюта {message.text} добавлена!")
+        bot.send_message(message.chat.id, f"Валюта {code} добавлена!")
 
 
 def retry_currency_input(message: Message):
     if message.text == "✅":
         bot.send_message(message.chat.id, "Введите валюту снова:")
         bot.register_next_step_handler(message, processing_currency)
-    else:
+    elif message.text == "❌":
         bot.send_message(
             message.chat.id,
             "Операция отменена.",
             reply_markup=telebot.types.ReplyKeyboardRemove(),
         )
+    else:
+        markup = ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
+        markup.add(KeyboardButton("✅"), KeyboardButton("❌"))
+        bot.send_message(
+            message.chat.id,
+            "Пожалуйста, нажмите ✅ чтобы повторить или ❌ чтобы отменить.",
+            reply_markup=markup,
+        )
+        bot.register_next_step_handler(message, retry_currency_input)
 
 
 def save_new_currency_to_db(code):
-    with open("../currency_rates/currency.json") as f:
-        currency_rates = json.load(f)
-        if code not in currency_rates:
-            raise ValueError(f"Валюты {code} не существует! Попробовать снова?")
-        with psycopg2.connect(DB_URL) as conn:
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO currency (name, code, symbol) VALUES (%s,%s,%s);",
-                    (
-                        currency_rates[code]["name"],
-                        code,
-                        currency_rates[code]["symbol"],
-                    ),
-                )
+    code = code.strip().upper()
+    currency_info = api_client.validate_currency_code(code)
+    with db_client.connection as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO currency (name, code, symbol) VALUES (%s, %s, %s);",
+                (currency_info["name"], code, currency_info["symbol"]),
+            )
 
 
 if __name__ == "__main__":

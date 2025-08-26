@@ -6,6 +6,7 @@ COPY main.py .
 COPY db.py .
 COPY config.py .
 COPY requirements.txt .
+COPY currency.json .
 
 RUN pip install --no-cache-dir -r requirements.txt
 

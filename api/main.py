@@ -4,9 +4,11 @@ from datetime import datetime
 
 from db import DB
 from config import DB_URL
-
+import os
+import json
 
 app = Flask("finance_assistant_api")
+CURRENCY_FILE_PATH = os.path.join(os.path.dirname(__file__), "currency.json")
 
 db_client = DB(DB_URL)
 
@@ -222,6 +224,23 @@ def add_purpose():
 def list_purposes_json():
     data = get_purposes()
     return jsonify({"data": data}), 200
+
+
+@app.route("/get_currency_data/<code>")
+def get_currency_data(code):
+    try:
+        with open(CURRENCY_FILE_PATH, "r", encoding="utf-8") as f:
+            currency_data = json.load(f)
+    except FileNotFoundError:
+        return jsonify({"error": "currency.json not found"}), 500
+    except json.JSONDecodeError:
+        return jsonify({"error": "currency.json corrupted"}), 500
+
+    data = currency_data.get(code.upper())
+    if data:
+        return jsonify(data), 200
+    else:
+        return jsonify({"error": "Currency not found"}), 404
 
 
 if __name__ == "__main__":

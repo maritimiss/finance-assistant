@@ -10,6 +10,7 @@ from db import DB
 from pathlib import Path
 from datetime import datetime
 
+
 TABLES = ["expense_purposes", "currency", "user_transaction", "exchange_rate"]
 
 
