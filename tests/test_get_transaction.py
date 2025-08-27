@@ -12,10 +12,11 @@ import pytest
     ],
 )
 def test_get_transaction(
-    test_client, expense_purpose_factory, transaction_factory, params, expected_result
+    test_client, expense_purpose_factory, transaction_factory, currency_factory, params, expected_result
 ):
+    ids = currency_factory
     purpose_ids = expense_purpose_factory("Salary", "Cost")
-    transaction_factory(purpose_ids)
+    transaction_factory(purpose_ids, ids[0])
 
     if "expense_purpose_id" in params:
         if params["expense_purpose_id"] == "1":

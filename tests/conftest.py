@@ -14,6 +14,14 @@ from datetime import datetime
 TABLES = ["expense_purposes", "currency", "user_transaction", "exchange_rate"]
 
 
+@pytest.fixture
+def db_cursor():
+    with psycopg2.connect(DB_URL) as conn:
+        with conn.cursor() as cursor:
+            yield cursor
+            conn.commit()
+
+
 @pytest.fixture(autouse=True)
 def clean_tables():
     try:
@@ -25,16 +33,21 @@ def clean_tables():
         print("Произошла ошибка очистки таблицы:", e)
 
 
-@pytest.fixture
+@pytest.fixture()
 def expense_purpose_factory():
     def _insert(*purposes):
+        ids = []
         with psycopg2.connect(DB_URL) as conn:
             with conn.cursor() as cursor:
                 for purpose in purposes:
                     cursor.execute(
-                        "INSERT INTO expense_purposes (purpose) VALUES (%s);",
+                        "INSERT INTO expense_purposes (purpose) VALUES (%s) RETURNING id;",
                         (purpose,),
                     )
+                    conn.commit()
+                    id_ = cursor.fetchone()
+                    ids.append(id_[0])
+        return ids
 
     return _insert
 
@@ -83,14 +96,15 @@ def transaction_factory():
 
     return create_transaction()
 
-
 @pytest.fixture()
 def currency_factory():
     with psycopg2.connect(DB_URL) as conn:
         with conn.cursor() as cursor:
             cursor.execute("""INSERT INTO currency(name, code, symbol)
-                              VALUES('ЕВРО', 'EUR', '€'),('РУБЛЬ', 'RUB', 'P'),('Белорусский рубль', 'BYN', 'B');""")
+                              VALUES('ЕВРО', 'EUR', '€'),('РУБЛЬ', 'RUB', 'P'),('Белорусский рубль', 'BYN', 'B') RETURNING id;""")
+            ids = [row[0] for row in cursor.fetchall()]
         conn.commit()
+    return ids
 
 
 @pytest.fixture(autouse=True)
@@ -117,17 +131,17 @@ def run_migrations():
 
 @pytest.fixture
 def transaction_factory(db_cursor):
-    def create_transaction(purpose_ids):
+    def create_transaction(purpose_ids, currency_id):
         insert_query = """
             INSERT INTO user_transaction 
             (currency_id, amount, created_at, notes, expense_purpose_id, user_telegram_id)
             VALUES (%s, %s, %s, %s, %s, %s)
         """
         db_cursor.execute(
-            insert_query, (1, 100.0, datetime.now(), "income", purpose_ids[0], 12345)
+            insert_query, (currency_id, 100.0, datetime.now(), "income", purpose_ids[0], 12345)
         )
         db_cursor.execute(
-            insert_query, (1, -10.0, datetime.now(), "expense", purpose_ids[1], 12345)
+            insert_query, (currency_id, -10.0, datetime.now(), "expense", purpose_ids[1], 12345)
         )
         db_cursor.connection.commit()
 
