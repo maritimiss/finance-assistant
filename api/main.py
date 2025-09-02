@@ -243,5 +243,57 @@ def get_currency_data(code):
         return jsonify({"error": "Currency not found"}), 404
 
 
+@app.route("/budget_limits", methods=["POST"])
+def set_budget_limit():
+    data = request.json
+    currency_id = data.get("currency_id")
+    amount = data.get("amount")
+    expense_purpose_id = data.get("expense_purpose_id")
+    if not isinstance(currency_id, int):
+        return jsonify(
+            {
+                "ok": False,
+                "error": f"you entered incorrect currency_id: {currency_id}.",
+            }
+        ), 422
+    if not isinstance(amount, (int, float)) or amount < 0:
+        return jsonify(
+            {
+                "ok": False,
+                "error": f"you entered negative number: {amount}.",
+            }
+        ), 422
+    if not isinstance(expense_purpose_id, int):
+        return jsonify(
+            {
+                "ok": False,
+                "error": f"you entered incorrect expense_purpose_id: {expense_purpose_id}.",
+            }
+        ), 422
+    with db_client.connection:
+        with db_client.connection.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM currency WHERE id = %s", (currency_id,))
+            if cursor.fetchone() is None:
+                return jsonify({"ok": False, "error": f"currency_id {currency_id} does not exist."}), 422
+            cursor.execute("SELECT 1 FROM expense_purposes WHERE id = %s", (expense_purpose_id,))
+            if cursor.fetchone() is None:
+                return jsonify({"ok": False, "error": f"expense_purpose_id {expense_purpose_id} does not exist."}), 422
+            cursor.execute(
+                """INSERT INTO budget_limits (expense_purpose_id, amount, currency_id)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (expense_purpose_id) DO UPDATE SET
+                amount = EXCLUDED.amount,
+                currency_id = EXCLUDED.currency_id,
+                created_at = EXCLUDED.created_at
+                """,
+                (
+                    expense_purpose_id,
+                    amount,
+                    currency_id
+                ),
+            )
+            return jsonify({"ok": True}), 200
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5001)
