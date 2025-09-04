@@ -253,31 +253,31 @@ def set_budget_limit():
         return jsonify(
             {
                 "ok": False,
-                "error": f"you entered incorrect currency_id: {currency_id}.",
+                "error": f"incorrect field 'currency_id'. An integer expected, got {currency_id}.",
             }
         ), 422
     if not isinstance(amount, (int, float)) or amount < 0:
         return jsonify(
             {
                 "ok": False,
-                "error": f"you entered negative number: {amount}.",
+                "error": f"incorrect field 'amount'. A non-negative number expected, got {amount}.",
             }
         ), 422
     if not isinstance(expense_purpose_id, int):
         return jsonify(
             {
                 "ok": False,
-                "error": f"you entered incorrect expense_purpose_id: {expense_purpose_id}.",
+                "error": f"incorrect field 'expense_purpose_id'. An integer expected, got {expense_purpose_id}.",
             }
         ), 422
     with db_client.connection:
         with db_client.connection.cursor() as cursor:
             cursor.execute("SELECT 1 FROM currency WHERE id = %s", (currency_id,))
             if cursor.fetchone() is None:
-                return jsonify({"ok": False, "error": f"currency_id {currency_id} does not exist."}), 422
+                return jsonify({"ok": False, "error": f"currency_id {currency_id} does not exist."}), 404
             cursor.execute("SELECT 1 FROM expense_purposes WHERE id = %s", (expense_purpose_id,))
             if cursor.fetchone() is None:
-                return jsonify({"ok": False, "error": f"expense_purpose_id {expense_purpose_id} does not exist."}), 422
+                return jsonify({"ok": False, "error": f"expense_purpose_id {expense_purpose_id} does not exist."}), 404
             cursor.execute(
                 """INSERT INTO budget_limits (expense_purpose_id, amount, currency_id)
                 VALUES (%s, %s, %s)
